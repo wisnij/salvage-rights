@@ -56,17 +56,24 @@ function setText(node: HTMLElement, text: string): void {
 
 class Meter {
   readonly root = element("div");
-  private readonly value = element("span");
+  private readonly value = element("span", "meter-value");
+  private readonly track = element("div", "track");
   private readonly fill = element("div", "fill");
 
   constructor(label: string, color: string, className = "") {
     this.root.className = className;
     const labelRow = element("div", "meter-label");
     labelRow.append(element("span", "part-name", label), this.value);
-    const track = element("div", "track");
     this.fill.style.setProperty("--color", `var(--${color})`);
-    track.append(this.fill);
-    this.root.append(labelRow, track);
+    this.track.append(this.fill);
+    this.root.append(labelRow, this.track);
+  }
+
+  /** Marks a point on the bar, from 0 (left) to 1 (right). */
+  addMark(position: number): void {
+    const mark = element("div", "mark");
+    mark.style.left = `${position * 100}%`;
+    this.track.append(mark);
   }
 
   set(value: number, max: number, text = `${Math.ceil(value)}`): void {
@@ -126,7 +133,7 @@ class WeaponButton {
   constructor(weapon: Weapon, onClick: () => void) {
     this.weapon = weapon;
     this.root = button("part weapon", "", onClick);
-    this.charge = new Meter(weapon.name, "charge");
+    this.charge = new Meter(weapon.name, "charge", "weapon-charge");
     this.root.append(this.charge.root, this.status);
     if (weapon.component !== null) {
       this.durability = new Meter("Durability", "durability", "status");
@@ -141,7 +148,7 @@ class WeaponButton {
     this.root.classList.toggle("selected", selected);
     this.root.classList.toggle("lost", status === "Disabled");
     this.root.setAttribute("aria-pressed", String(selected));
-    this.charge.set(charge, 1, "");
+    this.charge.set(charge, 1, `+${this.weapon.stats.heat}`);
     setText(this.status, selected ? "Selected" : status);
     if (component !== null) {
       this.durability?.set(component.durability, component.spec.durability);
@@ -156,6 +163,8 @@ class Vitals {
 
   constructor(siLabel: string) {
     this.si = new Meter(siLabel, "si");
+    this.heat.addMark(rules.hotAt / rules.maxHeat);
+    this.heat.addMark(rules.overheatAt / rules.maxHeat);
     this.root.append(this.si.root, this.heat.root);
   }
 

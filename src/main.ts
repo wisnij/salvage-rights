@@ -204,7 +204,8 @@ showDialog(
   [
     "Weapons charge on their own.  When one is ready, tap part of the enemy to fire it.",
     "Hit the frame to win faster and keep its parts intact.  Hit a component to disable it.",
-    "Firing builds heat.  Too much heat slows your weapons, and then damages you.",
+    "Firing builds heat.  The orange number on a weapon is the heat it adds.",
+    "Past the first mark on the heat bar, your weapons slow down.  Past the second, you also take damage.",
   ],
   "Start fight",
   resume,

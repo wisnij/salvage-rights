@@ -27,7 +27,9 @@ and upgrades by taking parts from defeated enemies.
   Enemies can punch too, so an enemy without weapons is still a threat.
 - **Power:** hard cap on what can be equipped at the same time.
 - **Heat:** builds up during combat, with increasing penalties as it rises.  High
-  heat slows weapon charging, and very high heat also damages SI.
+  heat slows weapon charging, and very high heat also damages SI.  The player can
+  see how much heat each weapon adds and where the penalties start, so they can
+  choose when to hold fire.
 - **First enemy:** weak, with two or three salvageable components, so that one
   mistake does not leave a new player with nothing.
 

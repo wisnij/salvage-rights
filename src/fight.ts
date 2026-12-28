@@ -88,8 +88,8 @@ export const rules = {
   siLossAtMaxHeat: 4,
 
   /** Heat removed per second. */
-  coolingWithRadiator: 4.5,
-  coolingWithoutRadiator: 1.5,
+  coolingWithRadiator: 2.5,
+  coolingWithoutRadiator: 0.8,
 
   chargeRateWithoutGenerator: 0.6,
 

@@ -10,6 +10,7 @@
   --durability: #8fb3cc;
   --charge: #e6b84c;
   --heat: #e2703a;
+  --heat-text: #f5a57c;
 }
 
 * {
@@ -74,6 +75,7 @@ h2 {
 }
 
 .track {
+  position: relative;
   height: 6px;
   margin-top: 3px;
   overflow: hidden;
@@ -91,9 +93,21 @@ h2 {
   transform-origin: left;
 }
 
+.mark {
+  position: absolute;
+  top: 0;
+  width: 2px;
+  height: 100%;
+  background: var(--text);
+}
+
+.weapon-charge .meter-value {
+  color: var(--heat-text);
+}
+
 .vitals {
   display: grid;
-  grid-template-columns: 2fr 1fr;
+  grid-template-columns: 1fr 1fr;
   gap: 12px;
 }
 
