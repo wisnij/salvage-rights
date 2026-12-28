@@ -49,10 +49,12 @@ sooner.
   fights.
 - **Scrap:** a minor resource that is spent on repairs.
 - **Patching:** when one of the player's components reaches zero durability, it
-  is disabled, not destroyed.  It can be repaired, but is then marked as
+  is disabled, not destroyed.  It can be repaired once, and is then marked as
   "patched".  If a patched component reaches zero durability again, it is
   destroyed.  This pushes the player to replace worn parts with salvaged ones.
-- **Timing:** patching can only be done outside combat.
+- **No partial repairs:** a component that is damaged but not disabled cannot be
+  repaired.
+- **Timing:** patching and SI repairs can only be done outside combat.
 - **SI repairs:** there is no limit on how many times SI can be repaired.
 
 ### Salvage and spares
@@ -76,15 +78,19 @@ sooner.
 
 ## Open questions
 
-- Does repairing a component that is damaged, but not at zero durability, also
-  mark it as patched?
-- Can SI be repaired during combat?
+- How much durability does patching restore?  Proposal: half of the component's
+  maximum.
+- Does the first fight need special rules, so that a new player cannot destroy
+  everything worth salvaging?  Proposal: a weak first enemy with two or three
+  salvageable components.
 
 ## Future ideas
 
 - **Weight:** a third equipment limit, with increasing penalties to dodging and
   speed as the robot gets heavier.  The frame could set this limit.  Spares count
   towards the weight.
+- **Partial repairs:** let the player repair components that are damaged but not
+  disabled.
 - **Boss swaps:** a boss could be an exception to the rule that enemies cannot
   swap components.
 - **App store release:** wrap the web app for Android and iOS.
