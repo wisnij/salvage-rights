@@ -15,11 +15,11 @@ import {
   type Random,
   type Target,
 } from "../src/rules/fight.ts";
-import { isWorking, modelOf, type Part } from "../src/rules/parts.ts";
+import { isWorking, modelOf, partCondition, type Part } from "../src/rules/parts.ts";
 import { EnemyPilot } from "../src/rules/pilot.ts";
 import {
   breakDown,
-  buyPatch,
+  buyPartRepair,
   buyRepair,
   buyUpgrade,
   enemyHabits,
@@ -154,9 +154,6 @@ function useWorkshop(run: Run): void {
       }
     }
   }
-  for (const part of [...run.spares].filter((p) => !isWorking(p))) {
-    breakDown(run, part);
-  }
   for (const part of [...run.salvage].sort((a, b) => worth(b) - worth(a))) {
     if (run.spares.length < spareSlots(run) && isWorking(part)) {
       stow(run, part);
@@ -164,8 +161,8 @@ function useWorkshop(run: Run): void {
       breakDown(run, part);
     }
   }
-  for (const part of run.parts.filter((p) => !isWorking(p))) {
-    buyPatch(run, part);
+  for (const part of run.parts.filter((p) => partCondition(p) < 0.5)) {
+    buyPartRepair(run, part);
   }
   buyRepair(run, Math.max(0, maxSi(run) * 0.75 - run.si));
   for (const upgrade of upgrades) {

@@ -145,7 +145,7 @@ export type FightEvent =
       target: Target;
       reason: "dodged" | "evaded" | "aim";
     }
-  | { type: "disabled"; side: Side; part: Part; destroyed: boolean }
+  | { type: "destroyed"; side: Side; part: Part }
   | { type: "interrupted"; side: Side; weapon: Weapon }
   | { type: "aiming"; side: Side; weapon: Weapon }
   | { type: "evade" | "vent" | "shutdown" | "restart"; side: Side }
@@ -376,7 +376,7 @@ export class Fight {
       throw new Error(`${weapon.model.name} cannot fire yet`);
     }
     if (!isValidTarget(target)) {
-      throw new Error("The target is already disabled");
+      throw new Error("The target is already destroyed");
     }
     const flightSeconds = flightTime(weapon.model);
     weapon.charge = 0;
@@ -774,12 +774,7 @@ export class Fight {
         weapon.aim = null;
       }
     }
-    this.events.push({
-      type: "disabled",
-      side,
-      part,
-      destroyed: part.patched || side === "enemy",
-    });
+    this.events.push({ type: "destroyed", side, part });
   }
 
   /** If both robots are at zero SI, the player loses. */

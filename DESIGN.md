@@ -37,7 +37,7 @@ when its SI reaches zero.  Each component has its own durability.
 
 - **Frame hits:** deal heavy SI damage, but do not harm components.
 - **Component hits:** damage the component, and deal a small amount of SI damage.
-- **Component loss:** a component with zero durability stops working.
+- **Component loss:** a component with zero durability is destroyed for good.
 
 | Component | What it does | Effect when lost |
 |---|---|---|
@@ -48,7 +48,7 @@ when its SI reaches zero.  Each component has its own durability.
 | Sensors | Improve accuracy against components | Many shots at components miss |
 | Module | A special ability, such as a shield | The ability is gone |
 
-The player always has a punch, which cannot be disabled.  Enemies have one too.
+The player always has a punch, which cannot be destroyed.  Enemies have one too.
 
 ### Timing
 
@@ -60,7 +60,9 @@ The player always has a punch, which cannot be disabled.  Enemies have one too.
   aiming, the shot is canceled.
 - **Vent:** quickly removes heat, but weapons do not charge while venting.
 - **Swap:** replace a component with a spare during a fight.  The slot is offline
-  until the swap finishes, and a new weapon arrives uncharged.
+  until the swap finishes, and a new weapon arrives uncharged.  Swapping out a
+  component that is nearly destroyed can save it for a later repair, but it can
+  still be hit until the swap finishes.
 
 ### Heat
 
@@ -114,10 +116,11 @@ change.
   spares.  The rest become scrap.
 - **Scrap is the only resource.**  It pays for repairs and for frame upgrades, so
   the two compete.
-- **Repairs:** SI can be repaired any number of times.  A disabled component can
-  be patched once, which restores half of its durability.  If a patched component
-  is disabled again, it is destroyed.  A component that is damaged but not
-  disabled cannot be repaired.
+- **Repairs:** SI can be repaired any number of times.  A damaged component can
+  be repaired once, to full durability.  The price is 60% of its scrap value,
+  multiplied by the share of durability that is missing.  It is then marked as
+  patched, and cannot be repaired again.  The player has to decide whether to
+  repair early, or to wait and risk losing the component.
 - **Power:** the generator sets the total, and other components use some of it.
   The cap applies only when equipping, so losing the generator during a fight does
   not shut parts down.
@@ -147,6 +150,4 @@ get past the pickets.  The parts the player finds were left for them.
 
 - **Weight:** a third equipment limit, with increasing penalties to dodging and
   speed as the robot gets heavier.  Spares count toward the weight.
-- **Partial repairs:** let the player repair components that are damaged but not
-  disabled.
 - **App store release:** wrap the web app for Android and iOS.

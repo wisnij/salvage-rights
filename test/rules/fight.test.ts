@@ -106,14 +106,14 @@ describe("weapons", () => {
     expect(usable.map((w) => w.model.id)).toEqual(["punch"]);
   });
 
-  it("cannot be fired early or at a disabled component", () => {
+  it("cannot be fired early or at a destroyed component", () => {
     const fight = newFight(spec(["rattler"]), spec(["drum"]));
     const rattler = weaponOf(fight, "player", "rattler");
     expect(() => fight.fire("player", rattler, "frame")).toThrow("cannot fire");
     rattler.charge = 1;
     const drum = partOf(fight, "enemy", "drum");
     drum.durability = 0;
-    expect(() => fight.fire("player", rattler, drum)).toThrow("disabled");
+    expect(() => fight.fire("player", rattler, drum)).toThrow("destroyed");
   });
 });
 

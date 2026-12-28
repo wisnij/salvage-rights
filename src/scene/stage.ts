@@ -216,8 +216,8 @@ export class Stage {
         }
         break;
       }
-      case "disabled":
-        robot.breakPart(event.part, event.destroyed);
+      case "destroyed":
+        robot.breakPart(event.part);
         this.effects.addShake(0.25);
         break;
       case "evade":

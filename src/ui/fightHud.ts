@@ -18,7 +18,7 @@ import {
   type Target,
   type Weapon,
 } from "../rules/fight.ts";
-import { isWorking, kindNames, modelOf, type Part } from "../rules/parts.ts";
+import { isFailing, isWorking, kindNames, modelOf, partCondition, type Part } from "../rules/parts.ts";
 import { Bar, h, setText } from "./dom.ts";
 
 export interface HudActions {
@@ -145,7 +145,7 @@ class TargetButton {
     this.root.classList.toggle("lost", !working);
     this.root.classList.toggle("offline", working && !isOnline(enemy, part));
     this.root.classList.toggle("aiming", weapon !== undefined && weapon.aim !== null);
-    this.durability?.set(part.durability / modelOf(part).durability);
+    this.durability?.set(partCondition(part));
     if (weapon !== undefined) {
       this.charge?.set(weapon.charge);
     }
@@ -185,11 +185,12 @@ class WeaponButton {
     this.root.setAttribute("aria-pressed", String(selected));
     this.charge.set(weapon.charge);
     if (weapon.part !== null) {
-      this.durability.set(weapon.part.durability / modelOf(weapon.part).durability);
+      this.durability.set(partCondition(weapon.part));
+      this.root.classList.toggle("failing", isFailing(weapon.part));
     }
     let status = "Charging";
     if (!canUse(fighter, weapon)) {
-      status = weapon.part !== null && isWorking(weapon.part) ? "Offline" : "Disabled";
+      status = weapon.part !== null && isWorking(weapon.part) ? "Offline" : "Destroyed";
     } else if (ready) {
       status = zoneWarnings[zone] || "Ready";
     } else if (chargeRate(fighter) === 0) {
@@ -321,7 +322,8 @@ export class FightHud {
       button.update(player, button.weapon === selected);
     }
     for (const { part, bar, root } of this.ownParts) {
-      bar.set(part.durability / modelOf(part).durability);
+      bar.set(partCondition(part));
+      root.classList.toggle("failing", isFailing(part));
       root.classList.toggle("lost", !isWorking(part));
       root.classList.toggle("offline", isWorking(part) && !isOnline(player, part));
     }
@@ -409,10 +411,10 @@ export class FightHud {
       case "interrupted":
         this.float(locate(event.side, event.weapon.part ?? "frame"), "Interrupted!", event.side === "enemy" ? "good" : "bad");
         break;
-      case "disabled":
+      case "destroyed":
         this.float(
           locate(event.side, event.part),
-          `${modelOf(event.part).shortName} ${event.destroyed ? "destroyed" : "disabled"}`,
+          `${modelOf(event.part).shortName} destroyed`,
           event.side === "enemy" ? "good" : "bad",
         );
         break;

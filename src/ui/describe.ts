@@ -1,11 +1,6 @@
 // Describes components in words.
 
-import { damageTypeNames, type Part, type PartModel } from "../rules/parts.ts";
-import { modelOf } from "../rules/parts.ts";
-
-export function condition(part: Part): number {
-  return part.durability / modelOf(part).durability;
-}
+import { damageTypeNames, type PartModel } from "../rules/parts.ts";
 
 function percent(value: number): string {
   return `${Math.round(value * 100)}%`;

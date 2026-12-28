@@ -1,22 +1,22 @@
 // Where the player deals with salvage, repairs, and upgrades.
 
 import {
-  isWorking,
   kindNames,
   modelOf,
+  partCondition,
   type Part,
   type PartKind,
 } from "../rules/parts.ts";
 import {
   breakDown,
-  buyPatch,
+  buyPartRepair,
   buyRepair,
   buyUpgrade,
-  canPatch,
   equip,
   maxSi,
+  needsPartRepair,
   partsOfKind,
-  patchCost,
+  partRepairPrice,
   planEquip,
   powerSupply,
   powerUsed,
@@ -29,7 +29,7 @@ import {
   upgrades,
   type Run,
 } from "../rules/run.ts";
-import { condition, facts } from "./describe.ts";
+import { facts } from "./describe.ts";
 import { Bar, h } from "./dom.ts";
 
 const kinds: PartKind[] = ["weapon", "generator", "radiator", "legs", "sensors", "module"];
@@ -167,12 +167,9 @@ export class Workshop {
   private partRow(part: Part, place: "salvage" | "equipped" | "spare"): HTMLElement {
     const model = modelOf(part);
     const bar = new Bar("durability");
-    bar.set(condition(part));
+    bar.set(partCondition(part));
     const open = this.open === part;
-    const tags = [
-      !isWorking(part) && h("span", { class: "tag bad" }, "Disabled"),
-      part.patched && h("span", { class: "tag" }, "Patched"),
-    ];
+    const tag = part.patched && h("span", { class: "tag" }, "Patched");
     return h(
       "div",
       { class: `part ${open ? "open" : ""} ${place}` },
@@ -188,7 +185,7 @@ export class Workshop {
         },
         h("span", { class: `swatch ${part.origin}` }),
         h("span", { class: "part-name" }, model.name),
-        ...tags,
+        tag,
         h("span", { class: "part-kind" }, kindNames[model.kind]),
         bar.root,
       ),
@@ -219,17 +216,20 @@ export class Workshop {
     if (place !== "spare") {
       add("Keep as spare", () => stow(run, part));
     }
-    if (canPatch(run, part)) {
-      add(`Patch for ${patchCost}`, () => buyPatch(run, part), true);
-    } else if (!isWorking(part) && !part.patched) {
-      buttons.push(h("button", { class: "small", disabled: true }, `Patch needs ${patchCost} scrap`));
+    if (needsPartRepair(part)) {
+      const price = partRepairPrice(part);
+      if (price <= run.scrap) {
+        add(`Repair once, for ${price}`, () => buyPartRepair(run, part));
+      } else {
+        buttons.push(h("button", { class: "small", disabled: true }, `Repair needs ${price} scrap`));
+      }
     }
     add(`Scrap for ${scrapValue(part)}`, () => breakDown(run, part));
     return h(
       "div",
       { class: "details" },
       h("p", {}, model.blurb),
-      h("div", { class: "chips" }, ...facts(model).map((fact) => h("span", { class: "chip" }, fact))),
+      h("div", { class: "chips" }, ...[`Durability ${part.durability} of ${model.durability}`, ...facts(model)].map((fact) => h("span", { class: "chip" }, fact))),
       h("div", { class: "buttons" }, ...buttons),
     );
   }

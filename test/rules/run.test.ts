@@ -1,19 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { areas, stopsPerArea } from "../../src/rules/areas.ts";
-import { encounters } from "../../src/rules/encounters.ts";
+import { encounters, findEncounter } from "../../src/rules/encounters.ts";
 import { difficulties } from "../../src/rules/difficulty.ts";
 import { enemyDesigns, findEnemy } from "../../src/rules/enemies.ts";
 import { Fight } from "../../src/rules/fight.ts";
 import {
   createPart,
   findModel,
-  isWorking,
   modelOf,
+  partModels,
   type Part,
 } from "../../src/rules/parts.ts";
 import {
   breakDown,
-  buyPatch,
+  buyPartRepair,
   buyRepair,
   buyUpgrade,
   createOptions,
@@ -24,8 +24,9 @@ import {
   leaveWorkshop,
   maxSi,
   parseRun,
-  patchCost,
+  partRepairPrice,
   playerSpec,
+  scrapValue,
   startRun,
   stow,
   upgrades,
@@ -129,6 +130,14 @@ describe("salvage", () => {
     expect(breakDown(run, run.parts[0]!)).toMatch("generator");
   });
 
+  it("lets other parts be removed after the generator is lost", () => {
+    const run = startRun(random);
+    run.parts = [createPart("longhammer"), createPart("lancet"), createPart("skirt")];
+    expect(stow(run, run.parts[0]!)).toBeNull();
+    expect(breakDown(run, run.parts[0]!)).toBeNull();
+    expect(modelIds(run.parts)).toEqual(["skirt"]);
+  });
+
   it("limits spares, and turns unclaimed parts into scrap", () => {
     const run = startRun(random);
     run.phase = "workshop";
@@ -146,30 +155,64 @@ describe("salvage", () => {
 });
 
 describe("repairs", () => {
-  it("patch a disabled part once, to half durability", () => {
+  it("restore a damaged component to full, once", () => {
     const run = startRun(random);
     run.scrap = 100;
     const cell = run.parts[0]!;
-    expect(buyPatch(run, cell)).toBe(false);
-    cell.durability = 0;
-    expect(buyPatch(run, cell)).toBe(true);
-    expect(run.scrap).toBe(100 - patchCost);
-    expect(cell.durability).toBe(modelOf(cell).durability / 2);
-    cell.durability = 0;
-    expect(buyPatch(run, cell)).toBe(false);
+    const { durability } = modelOf(cell);
+    expect(buyPartRepair(run, cell)).toBe(false);
+    cell.durability = durability / 2;
+    const price = partRepairPrice(cell);
+    expect(buyPartRepair(run, cell)).toBe(true);
+    expect(run.scrap).toBe(100 - price);
+    expect(cell).toMatchObject({ durability, patched: true });
+    cell.durability = 1;
+    expect(buyPartRepair(run, cell)).toBe(false);
   });
 
-  it("lose a patched part that is disabled again", () => {
+  it("need enough scrap", () => {
+    const run = startRun(random);
+    const cell = run.parts[0]!;
+    cell.durability = 1;
+    run.scrap = partRepairPrice(cell) - 1;
+    expect(buyPartRepair(run, cell)).toBe(false);
+    expect(cell).toMatchObject({ durability: 1, patched: false });
+  });
+
+  it("cost more for more damage, and never less than the scrap they add", () => {
+    for (const { id } of partModels.values()) {
+      const part = createPart(id);
+      const full = scrapValue(part);
+      let last = 0;
+      while (part.durability > 1) {
+        part.durability -= 1;
+        const price = partRepairPrice(part);
+        expect(price).toBeGreaterThanOrEqual(last);
+        expect(price).toBeGreaterThanOrEqual(full - scrapValue(part));
+        last = price;
+      }
+    }
+  });
+
+  it("cannot bring back a destroyed component, patched or not", () => {
+    const run = startRun(random);
+    run.spares = [createPart("optics")];
+    win(run, (fight) => {
+      fight.player.parts[0]!.durability = 0;
+      fight.player.parts[1]!.durability = 2;
+    });
+    expect(modelIds(run.parts)).toEqual(["walker"]);
+    expect(modelIds(run.spares)).toEqual(["optics"]);
+  });
+
+  it("can come free from the bench, without using up the one repair", () => {
     const run = startRun(random);
     const [cell, legs] = run.parts;
-    cell!.patched = true;
-    win(run, (fight) => {
-      for (const part of fight.player.parts) {
-        part.durability = 0;
-      }
-    });
-    expect(run.parts).toEqual([legs]);
-    expect(isWorking(legs!)).toBe(false);
+    cell!.durability = 5;
+    legs!.durability = 20;
+    findEncounter("bench").choices[0]!.apply(run, random);
+    expect(cell).toMatchObject({ durability: modelOf(cell!).durability, patched: false });
+    expect(legs!.durability).toBe(20);
   });
 
   it("cost no more scrap than is needed", () => {

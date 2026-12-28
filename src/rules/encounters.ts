@@ -2,13 +2,12 @@
 
 import { areaAt } from "./areas.ts";
 import type { Random } from "./fight.ts";
-import { createPart, isWorking, modelOf, partModels } from "./parts.ts";
+import { createPart, isWorking, modelOf, partCondition, partModels } from "./parts.ts";
 import {
   buyRepair,
   gainScrap,
   heal,
   maxSi,
-  patchPart,
   type Run,
 } from "./run.ts";
 
@@ -258,19 +257,19 @@ export const encounters: Encounter[] = [
     text: "An automated repair bench, powered and stocked.  A sign says STAFF ONLY.  Someone has crossed out STAFF.",
     choices: [
       {
-        label: "Patch every disabled part",
-        effect: "Free, for parts that are not already patched",
+        label: "Repair your most damaged part",
+        effect: "Free, even for a patched part, and does not use up its one repair",
         apply(run) {
-          const broken = [...run.parts, ...run.spares].filter(
-            (part) => !isWorking(part) && !part.patched,
-          );
-          broken.forEach(patchPart);
-          return {
-            text:
-              broken.length > 0
-                ? `The bench goes to work: ${broken.map((p) => modelOf(p).name).join(", ")}.`
-                : "The bench looks you over, finds nothing to patch, and sounds almost disappointed.",
-          };
+          const worst = [...run.parts, ...run.spares]
+            .filter((part) => isWorking(part) && part.durability < modelOf(part).durability)
+            .sort((a, b) => partCondition(a) - partCondition(b))[0];
+          if (worst === undefined) {
+            return {
+              text: "The bench looks you over, finds nothing to repair, and sounds almost disappointed.",
+            };
+          }
+          worst.durability = modelOf(worst).durability;
+          return { text: `The bench goes to work.  Your ${modelOf(worst).name} is as good as new.` };
         },
       },
       {

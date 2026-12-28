@@ -526,10 +526,6 @@ dd {
   font-size: 13px;
 }
 
-.tag.bad {
-  background: #7c2a1f;
-}
-
 .details {
   display: grid;
   gap: 8px;
@@ -747,7 +743,27 @@ dd {
 }
 
 .weapon .durability {
-  height: 3px;
+  height: 4px;
+}
+
+/* A component of the player that is nearly destroyed */
+
+.failing {
+  --durability: var(--danger);
+}
+
+.own-part.failing {
+  color: #ff9c8b;
+}
+
+.failing .durability {
+  animation: failing 0.35s ease-in-out infinite alternate;
+}
+
+@keyframes failing {
+  to {
+    opacity: 0.25;
+  }
 }
 
 .weapon.selected {
@@ -959,7 +975,8 @@ dd {
     animation-timing-function: steps(1);
   }
 
-  .hurt::after {
+  .hurt::after,
+  .failing .durability {
     animation: none;
   }
 }

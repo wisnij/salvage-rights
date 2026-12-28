@@ -106,7 +106,8 @@ const siPerHull = 25;
 /** Power without any generator. */
 const basePower = 4;
 export const siPerScrap = 4;
-export const patchCost = 12;
+/** The cost to repair a component, as a share of its scrap value. */
+const partRepairFactor = 0.6;
 
 export function startRun(random: Random, difficulty: DifficultyId = "normal"): Run {
   const run: Run = {
@@ -219,7 +220,7 @@ export function stow(run: Run, part: Part): string | null {
   }
   if (run.parts.includes(part)) {
     const rest = run.parts.filter((p) => p !== part);
-    if (!fitsPower(rest)) {
+    if (modelOf(part).kind === "generator" && !fitsPower(rest)) {
       return "The rest of your parts need this generator";
     }
     run.parts = rest;
@@ -247,7 +248,7 @@ export function gainScrap(run: Run, amount: number): void {
 export function breakDown(run: Run, part: Part): string | null {
   if (run.parts.includes(part)) {
     const rest = run.parts.filter((p) => p !== part);
-    if (!fitsPower(rest)) {
+    if (modelOf(part).kind === "generator" && !fitsPower(rest)) {
       return "The rest of your parts need this generator";
     }
     run.parts = rest;
@@ -258,21 +259,26 @@ export function breakDown(run: Run, part: Part): string | null {
   return null;
 }
 
-export function canPatch(run: Run, part: Part): boolean {
-  return !isWorking(part) && !part.patched && run.scrap >= patchCost;
+/** Scrap to repair a component, in proportion to its damage. */
+export function partRepairPrice(part: Part): number {
+  const model = modelOf(part);
+  const damage = 1 - part.durability / model.durability;
+  return Math.ceil(partRepairFactor * model.scrap * damage);
 }
 
-export function patchPart(part: Part): void {
-  part.patched = true;
-  part.durability = Math.ceil(modelOf(part).durability / 2);
+/** True if a component is damaged and has not had its one repair. */
+export function needsPartRepair(part: Part): boolean {
+  return isWorking(part) && !part.patched && part.durability < modelOf(part).durability;
 }
 
-export function buyPatch(run: Run, part: Part): boolean {
-  if (!canPatch(run, part)) {
+export function buyPartRepair(run: Run, part: Part): boolean {
+  const price = partRepairPrice(part);
+  if (!needsPartRepair(part) || run.scrap < price) {
     return false;
   }
-  run.scrap -= patchCost;
-  patchPart(part);
+  run.scrap -= price;
+  part.durability = modelOf(part).durability;
+  part.patched = true;
   return true;
 }
 
@@ -452,10 +458,8 @@ export function finishFight(
   run.seen.push(design.id);
   run.stats.fightSeconds += fight.time;
   run.si = Math.ceil(fight.player.si);
-  // A patched part that was disabled again is gone.
-  const survives = (part: Part) => isWorking(part) || !part.patched;
-  run.parts = fight.player.parts.filter(survives);
-  run.spares = fight.player.spares.filter(survives);
+  run.parts = fight.player.parts.filter(isWorking);
+  run.spares = fight.player.spares.filter(isWorking);
   if (fight.winner !== "player") {
     run.phase = "lost";
     return;

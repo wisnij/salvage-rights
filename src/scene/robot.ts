@@ -247,8 +247,8 @@ export class RobotModel {
     this.shieldHit = 1;
   }
 
-  /** Shows a part breaking.  Some parts fall off. */
-  breakPart(part: Part, fallsOff: boolean): void {
+  /** Shows a part breaking.  Most parts fall off. */
+  breakPart(part: Part): void {
     const visual = this.visualOf(part);
     if (visual === undefined) {
       return;
@@ -257,7 +257,7 @@ export class RobotModel {
     this.effects.explosion(position, 0.8);
     this.effects.chunks(position, 5);
     visual.broken = true;
-    if (fallsOff && visual.kind !== "legs" && visual.kind !== "generator") {
+    if (visual.kind !== "legs" && visual.kind !== "generator") {
       this.darken(visual.materials, visual.colors, 0.75);
       visual.materials.glow.emissiveIntensity = 0;
       this.effects.throwObject(visual.group, 2.6, true);

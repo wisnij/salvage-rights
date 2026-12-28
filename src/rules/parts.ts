@@ -582,6 +582,7 @@ export interface Part {
   uid: number;
   model: string;
   durability: number;
+  /** True after its one repair. */
   patched: boolean;
   /** Where it was made, which decides its colors. */
   origin: Origin;
@@ -625,4 +626,14 @@ export function modelOf(part: Part): PartModel {
 
 export function isWorking(part: Part): boolean {
   return part.durability > 0;
+}
+
+/** The share of its durability that a part has left. */
+export function partCondition(part: Part): number {
+  return part.durability / modelOf(part).durability;
+}
+
+/** True if a part still works, but a hit or two would destroy it. */
+export function isFailing(part: Part): boolean {
+  return isWorking(part) && partCondition(part) <= 0.4;
 }

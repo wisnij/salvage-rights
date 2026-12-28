@@ -11,7 +11,7 @@ import {
   type Target,
   type Weapon,
 } from "./rules/fight.ts";
-import { createPart, isWorking, modelOf, type Part } from "./rules/parts.ts";
+import { createPart, isWorking, modelOf, partCondition, type Part } from "./rules/parts.ts";
 import { EnemyPilot } from "./rules/pilot.ts";
 import {
   enemyHabits,
@@ -30,7 +30,6 @@ import {
 } from "./rules/run.ts";
 import { Stage } from "./scene/stage.ts";
 import { areaIntros, defeats, prologue, ticketFor } from "./story.ts";
-import { condition } from "./ui/describe.ts";
 import { h } from "./ui/dom.ts";
 import { FightHud } from "./ui/fightHud.ts";
 import {
@@ -78,7 +77,7 @@ const tips = {
     heading: "Your fist is ready",
     text: [
       "Weapons charge by themselves.  When one is ready, tap a part of the enemy to attack it.",
-      "Hitting the frame wins the fight.  Hitting a component can disable it, but you cannot salvage a destroyed component.",
+      "Hitting the frame wins the fight.  Hitting a component can destroy it, which stops it working, but then you cannot salvage it.",
     ],
   },
   aim: {
@@ -547,7 +546,7 @@ class Game {
     const { kind } = modelOf(spare);
     const current = fight.player.parts
       .filter((part) => modelOf(part).kind === kind)
-      .sort((a, b) => condition(a) - condition(b));
+      .sort((a, b) => partCondition(a) - partCondition(b));
     return current.length < slotsFor(this.currentRun(), kind) ? [null, ...current] : current;
   }
 
@@ -567,7 +566,7 @@ class Game {
       const effect =
         outgoing === null
           ? "Goes into an empty slot"
-          : `Replaces ${modelOf(outgoing).name}, ${isWorking(outgoing) ? `${Math.round(condition(outgoing) * 100)}% intact` : "disabled"}`;
+          : `Replaces ${modelOf(outgoing).name}, ${isWorking(outgoing) ? `${Math.round(partCondition(outgoing) * 100)}% intact` : "destroyed"}`;
       return h(
         "button",
         {
@@ -653,7 +652,7 @@ class Game {
           sound.aim(event.weapon.aim.totalSeconds);
         }
         break;
-      case "disabled":
+      case "destroyed":
         sound.explosion(0.8);
         break;
       case "interrupted":
