@@ -1,0 +1,405 @@
+// The 3D view: camera, lights, robots, and the reaction to fight events.
+
+import * as THREE from "three";
+import type { Area } from "../rules/areas.ts";
+import type { EnemyDesign } from "../rules/enemies.ts";
+import { otherSide, type Fight, type FightEvent, type Side, type Target } from "../rules/fight.ts";
+import type { Part, WeaponModel } from "../rules/parts.ts";
+import { damageColors, Effects } from "./effects.ts";
+import { Environment } from "./environment.ts";
+import { RobotModel } from "./robot.ts";
+
+export type Shot = "title" | "fight" | "meet" | "workshop" | "vista";
+
+interface CameraPlan {
+  position: [number, number, number];
+  target: [number, number, number];
+  /** The smallest view angles that keep the subject visible, in degrees. */
+  vertical: number;
+  horizontal: number;
+}
+
+const plans: Record<Shot, CameraPlan> = {
+  title: { position: [-3.6, 1.5, 0.4], target: [-1.2, 2, 4.4], vertical: 44, horizontal: 40 },
+  fight: { position: [1.1, 4.1, 10.6], target: [-0.35, 1.6, -0.6], vertical: 32, horizontal: 36 },
+  meet: { position: [2.4, 1.5, 3.4], target: [0.4, 1.7, -3], vertical: 34, horizontal: 32 },
+  workshop: { position: [1.7, 2.6, -2.6], target: [-1.2, 1.7, 4.2], vertical: 32, horizontal: 28 },
+  vista: { position: [0.2, 3.2, 11], target: [0, 3.4, -10], vertical: 40, horizontal: 44 },
+};
+
+const playerSpot = new THREE.Vector3(-1.25, 0, 3.9);
+const enemySpot = new THREE.Vector3(0.75, 0, -2.6);
+
+export interface Region {
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+}
+
+export class Stage {
+  readonly effects = new Effects();
+  private readonly renderer: THREE.WebGLRenderer;
+  private readonly scene = new THREE.Scene();
+  private readonly camera = new THREE.PerspectiveCamera(40, 1, 0.1, 320);
+  private readonly cameraPosition = new THREE.Vector3();
+  private readonly cameraTarget = new THREE.Vector3();
+  private environment: Environment | null = null;
+  private areaId: Area["id"] | null = null;
+  private player: RobotModel;
+  private enemy: RobotModel | null = null;
+  private shot: Shot = "title";
+  private enemySize = 1;
+  private region: Region = { top: 0, bottom: 1, left: 0, right: 1 };
+  private size = { width: 1, height: 1 };
+  private time = 0;
+  private readonly sight: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  private readonly calmMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.05;
+    this.scene.add(this.effects.root);
+    this.player = new RobotModel(this.effects, "survey", 1);
+    this.player.root.position.copy(playerSpot);
+    this.scene.add(this.player.root);
+    const line = new THREE.CylinderGeometry(1, 1, 1, 6, 1, true);
+    line.rotateX(Math.PI / 2);
+    this.sight = new THREE.Mesh(
+      line,
+      new THREE.MeshBasicMaterial({
+        color: 0xff3526,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      }),
+    );
+    this.sight.visible = false;
+    this.scene.add(this.sight);
+    this.setShot("title", true);
+  }
+
+  setArea(id: Area["id"]): void {
+    if (this.areaId === id) {
+      return;
+    }
+    this.areaId = id;
+    this.environment?.dispose();
+    this.effects.clear();
+    this.environment = new Environment(id, this.effects);
+    this.scene.add(this.environment.root);
+    this.scene.fog = this.environment.fog;
+  }
+
+  /** Prepares a fresh player robot, for example after it was destroyed. */
+  setPlayer(parts: Part[]): void {
+    this.player.dispose();
+    this.player = new RobotModel(this.effects, "survey", 1);
+    this.player.root.position.copy(playerSpot);
+    this.player.root.rotation.y = Math.PI - 0.16;
+    this.player.setParts(parts);
+    this.scene.add(this.player.root);
+  }
+
+  updatePlayerParts(parts: Part[]): void {
+    this.player.setParts(parts);
+  }
+
+  setEnemy(design: EnemyDesign | null, parts: Part[] = []): void {
+    this.enemy?.dispose();
+    this.enemy = null;
+    this.enemySize = design?.size ?? 1;
+    if (design !== null) {
+      this.enemy = new RobotModel(this.effects, design.style, design.size);
+      this.enemy.root.position.copy(enemySpot);
+      this.enemy.root.position.z -= (design.size - 1) * 2.4;
+      this.enemy.root.rotation.y = -0.12;
+      this.enemy.setParts(parts);
+      this.scene.add(this.enemy.root);
+    }
+  }
+
+  setShot(shot: Shot, instantly = false): void {
+    this.shot = shot;
+    if (instantly) {
+      this.cameraPosition.set(...plans[shot].position);
+      this.cameraTarget.set(...plans[shot].target);
+    }
+  }
+
+  /** The part of the screen, in pixels, that the interface leaves free. */
+  setRegion(region: Region): void {
+    this.region = region;
+  }
+
+  resize(width: number, height: number): void {
+    this.size = { width, height };
+    this.renderer.setSize(width, height, false);
+  }
+
+  /** Where a target is on the screen, in pixels. */
+  screenPosition(side: Side, target: Target): { x: number; y: number } {
+    const position = this.robot(side)?.targetPosition(target) ?? new THREE.Vector3();
+    position.project(this.camera);
+    return {
+      x: ((position.x + 1) / 2) * this.size.width,
+      y: ((1 - position.y) / 2) * this.size.height,
+    };
+  }
+
+  /** What the player tapped on the enemy, given a position in pixels. */
+  pickEnemy(x: number, y: number): "frame" | number | null {
+    const raycaster = new THREE.Raycaster();
+    const point = new THREE.Vector2(
+      (x / this.size.width) * 2 - 1,
+      1 - (y / this.size.height) * 2,
+    );
+    raycaster.setFromCamera(point, this.camera);
+    return this.enemy?.pick(raycaster) ?? null;
+  }
+
+  private robot(side: Side): RobotModel | null {
+    return side === "player" ? this.player : this.enemy;
+  }
+
+  handle(event: FightEvent, fight: Fight): void {
+    if (event.type === "lightningWarning") {
+      return;
+    }
+    if (event.type === "ended") {
+      this.sight.visible = false;
+      this.robot(otherSide(event.winner))?.die();
+      return;
+    }
+    const robot = this.robot(event.side);
+    const other = this.robot(otherSide(event.side));
+    if (robot === null || other === null) {
+      return;
+    }
+    switch (event.type) {
+      case "fired": {
+        const { weapon, target, flightSeconds, shots } = event;
+        for (let i = 0; i < shots; i++) {
+          this.effects.after(i * 0.13, () =>
+            this.launch(robot, other, weapon.model, target, flightSeconds, () =>
+              robot.muzzlePosition(weapon),
+            ),
+          );
+        }
+        robot.recoil(weapon, 0.4 + weapon.model.heat / 26);
+        break;
+      }
+      case "hit": {
+        const position = other.targetPosition(event.target);
+        const color = damageColors[event.weapon.damageType];
+        const damage = event.siDamage + event.partDamage;
+        if (event.shieldDamage > 0) {
+          other.flashShield();
+          this.effects.sparks(position, 0x7ad8ff, 8, 4);
+        }
+        if (damage > 0) {
+          other.hitFlash(event.target, damage);
+          this.effects.sparks(position, color, event.blocked ? 5 : Math.min(26, 6 + damage), event.critical ? 8 : 5);
+          this.effects.flash(position, color, 8 + damage * 1.6);
+          this.effects.addShake((event.side === "enemy" ? 0.02 : 0.011) * damage);
+          if (event.weapon.damageType === "blast") {
+            this.effects.explosion(position, event.weapon.shots > 1 ? 0.5 : 1.3);
+          } else if (event.weapon.damageType === "thermal") {
+            this.effects.fire(position, color, 0.4, 8);
+          } else if (damage > 14) {
+            this.effects.ring(position, color, 1.3);
+            this.effects.chunks(position, 3);
+          }
+        }
+        break;
+      }
+      case "disabled":
+        robot.breakPart(event.part, event.destroyed);
+        this.effects.addShake(0.25);
+        break;
+      case "evade":
+        robot.startEvade();
+        for (let i = 0; i < 6; i++) {
+          this.effects.puff(robot.root.position, { color: 0xa09080, size: 0.5, rise: 0.4, alpha: 0.4 });
+        }
+        break;
+      case "shutdown":
+        this.effects.sparks(robot.targetPosition("frame"), 0xffb070, 24, 6);
+        this.effects.addShake(0.2);
+        break;
+      case "shieldDown":
+        this.effects.ring(robot.targetPosition("frame"), 0x66ccff, 3);
+        this.effects.sparks(robot.targetPosition("frame"), 0x9adfff, 26, 6);
+        break;
+      case "interrupted":
+        if (event.weapon.part !== null) {
+          const position = robot.targetPosition(event.weapon.part);
+          this.effects.ring(position, 0xffffff, 1.4);
+          this.effects.sparks(position, 0xffffff, 14, 6);
+        }
+        break;
+      case "swapped":
+        robot.setParts(fight[event.side].parts);
+        this.effects.sparks(robot.targetPosition(event.swap.incoming), 0xbfffd8, 16, 3);
+        break;
+      case "lightning": {
+        const position = robot.targetPosition("frame");
+        const sky = position.clone().add(new THREE.Vector3(2, 16, -3));
+        this.effects.bolt(sky, position, 0xcfeeff, 0.09);
+        this.effects.explosion(position, 0.7, 0x7ad8ff);
+        this.environment?.lightning();
+        break;
+      }
+      default:
+        break;
+    }
+  }
+
+  /** Shows one shot leaving a weapon. */
+  private launch(
+    from: RobotModel,
+    to: RobotModel,
+    weapon: WeaponModel,
+    target: Target,
+    seconds: number,
+    muzzle: () => THREE.Vector3,
+  ): void {
+    const { effects } = this;
+    const start = muzzle();
+    const aim = () => to.targetPosition(target);
+    const color = damageColors[weapon.damageType];
+    switch (weapon.id) {
+      case "punch":
+      case "breaker":
+        from.startLunge(seconds);
+        return;
+      case "rattler":
+        effects.projectile("tracer", start, aim, seconds);
+        effects.fire(start, 0xffc860, 0.18, 3);
+        break;
+      case "longhammer":
+        effects.projectile("shell", start, aim, seconds);
+        effects.fire(start, 0xffb050, 0.6, 9);
+        effects.puff(start, { color: 0xb0a698, size: 0.6 });
+        effects.addShake(0.2);
+        break;
+      case "needle":
+        effects.beam(start, aim(), 0xfff0c8, 0.05, 0.45);
+        effects.beam(start, aim(), 0x9ad8ff, 0.14, 0.3);
+        effects.ring(start, 0xcfeeff, 0.9);
+        effects.addShake(0.2);
+        break;
+      case "lancet":
+        effects.beam(start, aim(), 0xffffff, 0.04, 0.4);
+        effects.beam(start, aim(), color, 0.13, 0.4);
+        break;
+      case "furnace":
+        for (let i = 0; i < 26; i++) {
+          const t = i / 26;
+          effects.after(t * seconds * 1.2, () => {
+            const at = start.clone().lerp(aim(), t);
+            effects.fire(at, 0xff6a1c, 0.25 + t * 0.4, 2);
+          });
+        }
+        break;
+      case "sunspot":
+        effects.projectile("plasma", start, aim, seconds);
+        effects.fire(start, color, 0.5, 6);
+        break;
+      case "hornet":
+        effects.projectile("rocket", start, aim, seconds);
+        effects.puff(start, { color: 0xc8c0b4, size: 0.4 });
+        break;
+      case "thumper":
+        effects.projectile("bomb", start, aim, seconds);
+        effects.puff(start, { color: 0xb0a698, size: 0.9 });
+        effects.addShake(0.15);
+        break;
+      case "arc":
+        effects.bolt(start, aim(), color);
+        effects.after(0.07, () => effects.bolt(muzzle(), aim(), 0xffffff, 0.02));
+        break;
+      case "stillwater":
+        effects.beam(start, aim(), 0xe4faff, 0.06, 0.5);
+        effects.bolt(start, aim(), color, 0.05);
+        break;
+      default:
+        effects.projectile("tracer", start, aim, seconds);
+    }
+    effects.flash(start, color, 10 + weapon.heat);
+  }
+
+  update(seconds: number, fight: Fight | null): void {
+    this.time += seconds;
+    this.environment?.update(seconds);
+    this.player.update(seconds, fight?.player ?? null);
+    this.enemy?.update(seconds, fight?.enemy ?? null);
+    this.updateSight(fight);
+    this.effects.update(seconds);
+    this.updateCamera(seconds);
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  /** Draws a line from an enemy weapon to the thing it is aiming at. */
+  private updateSight(fight: Fight | null): void {
+    const weapon = fight?.enemy.weapons
+      .filter((w) => w.aim !== null)
+      .sort((a, b) => a.aim!.secondsLeft - b.aim!.secondsLeft)[0];
+    this.sight.visible = weapon !== undefined && this.enemy !== null && fight?.winner === null;
+    if (weapon?.aim == null || this.enemy === null) {
+      return;
+    }
+    const from = this.enemy.muzzlePosition(weapon);
+    const to = this.player.targetPosition(weapon.aim.target);
+    const progress = 1 - weapon.aim.secondsLeft / weapon.aim.totalSeconds;
+    this.sight.position.copy(from).lerp(to, 0.5);
+    this.sight.lookAt(to);
+    this.sight.scale.set(0.012 + progress * 0.03, 0.012 + progress * 0.03, from.distanceTo(to));
+    this.sight.material.opacity = 0.25 + progress * 0.6;
+  }
+
+  private updateCamera(seconds: number): void {
+    const plan = plans[this.shot];
+    const goal = new THREE.Vector3(...plan.position);
+    const sway = this.calmMotion ? 0 : 1;
+    goal.x += Math.sin(this.time * 0.23) * 0.3 * sway;
+    goal.y += Math.sin(this.time * 0.31) * 0.1 * sway;
+    const ease = 1 - Math.exp(-seconds * 3);
+    this.cameraPosition.lerp(goal, ease);
+    const target = new THREE.Vector3(...plan.target);
+    if (this.shot === "meet") {
+      target.y *= this.enemySize;
+    }
+    this.cameraTarget.lerp(target, ease);
+    this.camera.position.copy(this.cameraPosition);
+    this.camera.lookAt(this.cameraTarget);
+    if (!this.calmMotion) {
+      const shake = this.effects.shake ** 2;
+      this.camera.position.x += (Math.random() - 0.5) * shake * 0.7;
+      this.camera.position.y += (Math.random() - 0.5) * shake * 0.7;
+    }
+
+    // Fit the subject into the free region, and move its centre there.
+    const { width, height } = this.size;
+    const free = Math.max(80, this.region.bottom - this.region.top);
+    const freeWidth = Math.max(80, this.region.right - this.region.left);
+    const zoom = this.shot === "meet" ? Math.max(1, this.enemySize * 1.12) : 1;
+    const tangent = zoom * Math.max(
+      Math.tan(THREE.MathUtils.degToRad(plan.vertical / 2)),
+      (Math.tan(THREE.MathUtils.degToRad(plan.horizontal / 2)) * free) / freeWidth,
+    );
+    const fullTangent = (tangent * height) / free;
+    this.camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(fullTangent));
+    this.camera.aspect = width / height;
+    const x = (this.region.left + this.region.right) / 2;
+    const y = (this.region.top + this.region.bottom) / 2;
+    this.camera.setViewOffset(width, height, width / 2 - x, height / 2 - y, width, height);
+    this.camera.updateProjectionMatrix();
+    this.effects.setScale(
+      (height * this.renderer.getPixelRatio()) / (2 * fullTangent),
+    );
+  }
+}

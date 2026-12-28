@@ -1,6 +1,6 @@
 // The robots that the player meets.
 
-import type { PartKind } from "./parts.ts";
+import type { Origin, PartKind } from "./parts.ts";
 
 /** How an enemy behaves in a fight. */
 export interface Habits {
@@ -18,7 +18,6 @@ export interface Habits {
   aimsAtOnce: number;
 }
 
-export type FrameStyle = "scrap" | "foundry" | "storm" | "port";
 export type Rank = "normal" | "elite" | "boss";
 
 export interface EnemyDesign {
@@ -33,7 +32,7 @@ export interface EnemyDesign {
   spares?: string[];
   thermalTaken?: number;
   shockTaken?: number;
-  style: FrameStyle;
+  style: Origin;
   size: number;
   description: string;
   /** What works against it. */

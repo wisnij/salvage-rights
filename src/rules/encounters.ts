@@ -1,5 +1,6 @@
 // Stops that are not fights.
 
+import { areaAt } from "./areas.ts";
 import type { Random } from "./fight.ts";
 import { createPart, isWorking, modelOf, partModels } from "./parts.ts";
 import {
@@ -47,7 +48,7 @@ function findPart(run: Run, random: Random, minScrap: number, condition: number)
   if (model === undefined) {
     throw new Error("There are no parts to find");
   }
-  run.salvage.push(createPart(model.id, condition));
+  run.salvage.push(createPart(model.id, condition, areaAt(run.area).origin));
   return model.name;
 }
 

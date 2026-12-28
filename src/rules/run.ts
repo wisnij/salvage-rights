@@ -98,7 +98,7 @@ export interface Run {
   stats: RunStats;
 }
 
-export const runVersion = 1;
+export const runVersion = 2;
 const baseSi = 130;
 const siPerHull = 25;
 /** Power without any generator. */
@@ -341,8 +341,8 @@ function createFightOption(
     type: "fight",
     enemy: design.id,
     si: Math.round(design.si * growth),
-    parts: partIds.map((id) => createPart(id)),
-    spares: (design.spares ?? []).map((id) => createPart(id)),
+    parts: partIds.map((id) => createPart(id, 1, design.style)),
+    spares: (design.spares ?? []).map((id) => createPart(id, 1, design.style)),
   };
 }
 

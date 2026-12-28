@@ -583,7 +583,11 @@ export interface Part {
   model: string;
   durability: number;
   patched: boolean;
+  /** Where it was made, which decides its colours. */
+  origin: Origin;
 }
+
+export type Origin = "survey" | "scrap" | "foundry" | "storm" | "port";
 
 let lastUid = 0;
 
@@ -592,13 +596,18 @@ export function reserveUids(parts: Part[]): void {
   lastUid = Math.max(lastUid, ...parts.map((part) => part.uid));
 }
 
-export function createPart(modelId: string, condition = 1): Part {
+export function createPart(
+  modelId: string,
+  condition = 1,
+  origin: Origin = "survey",
+): Part {
   lastUid += 1;
   return {
     uid: lastUid,
     model: modelId,
     durability: Math.max(1, Math.round(findModel(modelId).durability * condition)),
     patched: false,
+    origin,
   };
 }
 
