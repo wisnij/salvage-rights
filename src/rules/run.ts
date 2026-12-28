@@ -180,8 +180,12 @@ export function planEquip(
   replaced: Part | null,
 ): Part[] | string {
   const { kind } = modelOf(part);
-  const parts = run.parts.filter((p) => p !== replaced && p !== part);
-  parts.push(part);
+  // The new part takes the exact place of the old one, because the order of the
+  // weapons decides which mount each of them uses.
+  const parts =
+    replaced === null
+      ? [...run.parts, part]
+      : run.parts.map((p) => (p === replaced ? part : p));
   if (parts.filter((p) => modelOf(p).kind === kind).length > slotsFor(run, kind)) {
     return "There is no free slot";
   }

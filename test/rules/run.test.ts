@@ -113,6 +113,20 @@ describe("salvage", () => {
     expect(run.salvage).toEqual([cell]);
   });
 
+  it("keeps the other weapon in its hand when one is replaced", () => {
+    for (const hand of [0, 1]) {
+      const run = startRun(random);
+      const weapons = [createPart("rattler"), createPart("lancet")];
+      run.parts.push(...weapons);
+      const breaker = createPart("breaker");
+      run.salvage = [breaker];
+      expect(equip(run, breaker, weapons[hand]!)).toBeNull();
+      const expected = ["rattler", "lancet"];
+      expected[hand] = "breaker";
+      expect(modelIds(run.parts)).toEqual(["cell", "walker", ...expected]);
+    }
+  });
+
   it("respects the slots and the power cap", () => {
     const run = startRun(random);
     const drum = createPart("drum");
