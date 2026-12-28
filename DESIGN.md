@@ -24,8 +24,10 @@ and upgrades by taking parts from defeated enemies.
   ammunition, scrap).
 - **Starting weapon:** the player starts with only a punch, and takes their first
   weapon from an enemy.  The punch is built in, so it cannot be disabled.
+  Enemies can punch too, so an enemy without weapons is still a threat.
 - **Power:** hard cap on what can be equipped at the same time.
-- **Heat:** builds up during combat, with increasing penalties as it rises.
+- **Heat:** builds up during combat, with increasing penalties as it rises.  High
+  heat slows weapon charging, and very high heat also damages SI.
 - **First enemy:** weak, with two or three salvageable components, so that one
   mistake does not leave a new player with nothing.
 
@@ -46,7 +48,7 @@ and upgrades by taking parts from defeated enemies.
 | Generator | Sets the power cap | Weapons charge more slowly |
 | Radiator | Removes heat | Heat builds up faster |
 | Legs | Give a chance to dodge | The robot is easier to hit |
-| Sensors | Improve accuracy against components | Shots at components often hit the frame instead |
+| Sensors | Improve accuracy against components | About half of shots at components miss completely |
 
 The player starts with a basic frame, generator, and legs, and finds the rest.
 
@@ -59,6 +61,8 @@ damage rules apply to the player and to enemies.
 - **Frame hits:** deal heavy SI damage, but do not harm major components.
 - **Component hits:** damage the component, and also deal a small amount of SI
   damage.
+- **Stray shots:** a shot at a component has a small chance to hit the frame
+  instead.
 - **Component loss:** a component with zero durability stops working and can no
   longer be targeted.  Each loss has the effect listed under "Major components".
 - **Weapon specialties:** some weapons are better against components, and others

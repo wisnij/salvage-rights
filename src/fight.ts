@@ -64,8 +64,10 @@ export interface Fight {
 export type Target = "frame" | Component;
 
 export interface ShotResult {
-  /** What the shot hit, or null if the target dodged. */
+  /** What the shot hit, or null if it missed. */
   hit: Target | null;
+  /** True if the shot missed because the target dodged. */
+  dodged: boolean;
   /** True if a shot at a component hit the frame instead. */
   strayed: boolean;
   siDamage: number;
@@ -93,9 +95,10 @@ export const rules = {
 
   dodgeChanceWithLegs: 0.15,
 
-  /** Chance that a shot at a component hits it, and not the frame. */
-  aimWithSensors: 0.9,
-  aimWithoutSensors: 0.5,
+  /** Chance that a shot at a component misses completely without sensors. */
+  missChanceWithoutSensors: 0.5,
+  /** Chance that a shot at a component hits the frame instead. */
+  strayChance: 0.1,
 
   /** SI damage from a component hit, as a fraction of the component damage. */
   siDamageFromComponentHit: 0.3,
@@ -221,6 +224,7 @@ function hitFrame(
   defender.si = Math.max(0, defender.si - stats.frameDamage);
   return {
     hit: "frame",
+    dodged: false,
     strayed,
     siDamage: stats.frameDamage,
     componentDamage: 0,
@@ -249,10 +253,22 @@ function hitComponent(
   }
   return {
     hit: component,
+    dodged: false,
     strayed: false,
     siDamage,
     componentDamage: stats.componentDamage,
     disabled,
+  };
+}
+
+function miss(dodged: boolean): ShotResult {
+  return {
+    hit: null,
+    dodged,
+    strayed: false,
+    siDamage: 0,
+    componentDamage: 0,
+    disabled: false,
   };
 }
 
@@ -264,23 +280,20 @@ function resolveShot(
   random: Random,
 ): ShotResult {
   if (hasWorking(defender, "legs") && random() < rules.dodgeChanceWithLegs) {
-    return {
-      hit: null,
-      strayed: false,
-      siDamage: 0,
-      componentDamage: 0,
-      disabled: false,
-    };
+    return miss(true);
   }
   if (target === "frame") {
     return hitFrame(defender, stats, false);
   }
-  const aim = hasWorking(attacker, "sensors")
-    ? rules.aimWithSensors
-    : rules.aimWithoutSensors;
-  return random() < aim
-    ? hitComponent(defender, stats, target)
-    : hitFrame(defender, stats, true);
+  if (
+    !hasWorking(attacker, "sensors") &&
+    random() < rules.missChanceWithoutSensors
+  ) {
+    return miss(false);
+  }
+  return random() < rules.strayChance
+    ? hitFrame(defender, stats, true)
+    : hitComponent(defender, stats, target);
 }
 
 /** Fires one of a robot's weapons at its opponent. */

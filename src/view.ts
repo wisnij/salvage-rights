@@ -296,8 +296,11 @@ function describeShot(
   const byPlayer = side === "player";
   const shot = `${byPlayer ? "Your" : `${fight.enemy.name}'s`} ${weapon.name.toLowerCase()}`;
   const owner = byPlayer ? "the" : "your";
-  if (result.hit === null) {
+  if (result.dodged) {
     return `${shot} missed: ${byPlayer ? `${fight.enemy.name} dodged` : "you dodged"}.`;
+  }
+  if (result.hit === null) {
+    return `${shot} missed ${owner} components.`;
   }
   if (result.hit === "frame") {
     const verb = result.strayed ? "strayed and hit" : "hit";

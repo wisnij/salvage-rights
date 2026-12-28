@@ -37,7 +37,7 @@ const spec: RobotSpec = {
   ],
 };
 
-/** A roll that never dodges and never strays with working sensors. */
+/** A roll that never dodges or strays, and never misses without sensors. */
 const neutralRoll = () => 0.5;
 const siPerComponentHit = 10 * rules.siDamageFromComponentHit;
 
@@ -162,23 +162,42 @@ describe("components", () => {
     const fight = newFight();
     const alwaysLow = () => 0;
     const gun = chargedGun(fight.player);
-    expect(fire(fight, "player", gun, "frame", alwaysLow).hit).toBeNull();
+    expect(fire(fight, "player", gun, "frame", alwaysLow)).toMatchObject({
+      hit: null,
+      dodged: true,
+    });
     expect(fight.enemy.si).toBe(100);
     part(fight.enemy, "legs").durability = 0;
     gun.charge = 1;
     expect(fire(fight, "player", gun, "frame", alwaysLow).hit).toBe("frame");
   });
 
-  it("losing sensors makes shots at components stray to the frame", () => {
-    const roll = () => (rules.aimWithSensors + rules.aimWithoutSensors) / 2;
+  it("losing sensors makes shots at components miss, but not at the frame", () => {
+    const roll = () => (rules.dodgeChanceWithLegs + rules.missChanceWithoutSensors) / 2;
     const fight = newFight();
     const target = part(fight.enemy, "radiator");
     const gun = chargedGun(fight.player);
     expect(fire(fight, "player", gun, target, roll).hit).toBe(target);
     part(fight.player, "sensors").durability = 0;
     gun.charge = 1;
-    const result = fire(fight, "player", gun, target, roll);
+    const siBefore = fight.enemy.si;
+    expect(fire(fight, "player", gun, target, roll)).toMatchObject({
+      hit: null,
+      dodged: false,
+    });
+    expect(fight.enemy.si).toBe(siBefore);
+    gun.charge = 1;
+    expect(fire(fight, "player", gun, "frame", roll).hit).toBe("frame");
+  });
+
+  it("shots at components sometimes stray and hit the frame", () => {
+    const fight = newFight();
+    const target = part(fight.enemy, "radiator");
+    part(fight.enemy, "legs").durability = 0;
+    const gun = chargedGun(fight.player);
+    const result = fire(fight, "player", gun, target, () => 0);
     expect(result).toMatchObject({ hit: "frame", strayed: true });
+    expect(target.durability).toBe(20);
   });
 
   it("losing the generator slows charging", () => {
