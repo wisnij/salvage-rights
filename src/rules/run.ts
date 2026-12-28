@@ -1,0 +1,519 @@
+// A whole run: the route, the player's robot, salvage, and scrap.
+
+import { areaAt, areas, stopsPerArea } from "./areas.ts";
+import { encounters } from "./encounters.ts";
+import { enemyDesigns, findEnemy, type EnemyDesign } from "./enemies.ts";
+import type { Fight, FighterSpec, Random } from "./fight.ts";
+import {
+  createPart,
+  isWorking,
+  modelOf,
+  partModels,
+  reserveUids,
+  type Part,
+  type PartKind,
+} from "./parts.ts";
+
+export type UpgradeId = "hull" | "plating" | "mount" | "bay" | "rack";
+
+export interface Upgrade {
+  id: UpgradeId;
+  name: string;
+  effect: string;
+  /** The cost of each level. */
+  costs: number[];
+}
+
+export const upgrades: readonly Upgrade[] = [
+  {
+    id: "hull",
+    name: "Reinforced spine",
+    effect: "+25 maximum SI, and repairs 25 SI",
+    costs: [30, 50, 75, 100],
+  },
+  {
+    id: "plating",
+    name: "Welded armour",
+    effect: "+1 armour, which reduces every hit",
+    costs: [45, 90],
+  },
+  {
+    id: "mount",
+    name: "Shoulder mount",
+    effect: "A third weapon slot",
+    costs: [70],
+  },
+  {
+    id: "bay",
+    name: "Module bay",
+    effect: "A second module slot",
+    costs: [50],
+  },
+  {
+    id: "rack",
+    name: "Cargo rack",
+    effect: "One more spare slot",
+    costs: [25, 45],
+  },
+];
+
+export interface FightOption {
+  type: "fight";
+  enemy: string;
+  si: number;
+  parts: Part[];
+  spares: Part[];
+}
+
+export interface EncounterOption {
+  type: "encounter";
+  encounter: string;
+}
+
+export type StopOption = FightOption | EncounterOption;
+
+export interface RunStats {
+  fightsWon: number;
+  partsTaken: number;
+  scrapFound: number;
+  fightSeconds: number;
+}
+
+/** Plain data, so that it can be saved. */
+export interface Run {
+  version: number;
+  area: number;
+  stop: number;
+  phase: "choose" | "workshop" | "lost" | "won";
+  si: number;
+  scrap: number;
+  parts: Part[];
+  spares: Part[];
+  /** Parts from the last fight that the player has not dealt with yet. */
+  salvage: Part[];
+  levels: Record<UpgradeId, number>;
+  options: StopOption[];
+  /** Enemies and encounters that have already appeared. */
+  seen: string[];
+  stats: RunStats;
+}
+
+export const runVersion = 1;
+const baseSi = 130;
+const siPerHull = 25;
+/** Power without any generator. */
+const basePower = 4;
+export const siPerScrap = 4;
+export const patchCost = 12;
+
+export function startRun(random: Random): Run {
+  const run: Run = {
+    version: runVersion,
+    area: 0,
+    stop: 0,
+    phase: "choose",
+    si: baseSi,
+    scrap: 12,
+    parts: [createPart("cell"), createPart("walker")],
+    spares: [],
+    salvage: [],
+    levels: { hull: 0, plating: 0, mount: 0, bay: 0, rack: 0 },
+    options: [],
+    seen: [],
+    stats: { fightsWon: 0, partsTaken: 0, scrapFound: 0, fightSeconds: 0 },
+  };
+  run.options = createOptions(run, random);
+  return run;
+}
+
+// The robot
+
+export function maxSi(run: Run): number {
+  return baseSi + run.levels.hull * siPerHull;
+}
+
+export function slotsFor(run: Run, kind: PartKind): number {
+  switch (kind) {
+    case "weapon":
+      return 2 + run.levels.mount;
+    case "module":
+      return 1 + run.levels.bay;
+    default:
+      return 1;
+  }
+}
+
+export function spareSlots(run: Run): number {
+  return 2 + run.levels.rack;
+}
+
+export function partsOfKind(run: Run, kind: PartKind): Part[] {
+  return run.parts.filter((part) => modelOf(part).kind === kind);
+}
+
+export function powerSupply(parts: Part[]): number {
+  for (const part of parts) {
+    const model = modelOf(part);
+    if (model.kind === "generator") {
+      return model.output;
+    }
+  }
+  return basePower;
+}
+
+export function powerUsed(parts: Part[]): number {
+  return parts.reduce((sum, part) => sum + modelOf(part).power, 0);
+}
+
+export function fitsPower(parts: Part[]): boolean {
+  return powerUsed(parts) <= powerSupply(parts);
+}
+
+/** The equipped parts after a change, or a reason that it is not allowed. */
+export function planEquip(
+  run: Run,
+  part: Part,
+  replaced: Part | null,
+): Part[] | string {
+  const { kind } = modelOf(part);
+  const parts = run.parts.filter((p) => p !== replaced && p !== part);
+  parts.push(part);
+  if (parts.filter((p) => modelOf(p).kind === kind).length > slotsFor(run, kind)) {
+    return "There is no free slot";
+  }
+  if (!fitsPower(parts)) {
+    return `Needs ${powerUsed(parts)} power, but only ${powerSupply(parts)} is available`;
+  }
+  return parts;
+}
+
+/**
+ * Equips a spare or salvaged part.  The part that it replaces takes its place.
+ * Returns a reason if this is not allowed.
+ */
+export function equip(run: Run, part: Part, replaced: Part | null): string | null {
+  const plan = planEquip(run, part, replaced);
+  if (typeof plan === "string") {
+    return plan;
+  }
+  const list = run.spares.includes(part) ? run.spares : run.salvage;
+  const index = list.indexOf(part);
+  if (index < 0) {
+    return "You do not have this part";
+  }
+  if (list === run.salvage) {
+    run.stats.partsTaken += 1;
+  }
+  list.splice(index, 1, ...(replaced === null ? [] : [replaced]));
+  run.parts = plan;
+  return null;
+}
+
+/** Moves an equipped or salvaged part to a spare slot. */
+export function stow(run: Run, part: Part): string | null {
+  if (run.spares.length >= spareSlots(run)) {
+    return "Your spare slots are full";
+  }
+  if (run.parts.includes(part)) {
+    const rest = run.parts.filter((p) => p !== part);
+    if (!fitsPower(rest)) {
+      return "The rest of your parts need this generator";
+    }
+    run.parts = rest;
+  } else {
+    run.salvage = run.salvage.filter((p) => p !== part);
+    run.stats.partsTaken += 1;
+  }
+  run.spares.push(part);
+  return null;
+}
+
+// Scrap
+
+export function scrapValue(part: Part): number {
+  const model = modelOf(part);
+  const condition = part.durability / model.durability;
+  return Math.max(1, Math.round(model.scrap * (0.35 + 0.65 * condition) * 0.6));
+}
+
+export function gainScrap(run: Run, amount: number): void {
+  run.scrap += amount;
+  run.stats.scrapFound += amount;
+}
+
+export function breakDown(run: Run, part: Part): string | null {
+  if (run.parts.includes(part)) {
+    const rest = run.parts.filter((p) => p !== part);
+    if (!fitsPower(rest)) {
+      return "The rest of your parts need this generator";
+    }
+    run.parts = rest;
+  }
+  run.spares = run.spares.filter((p) => p !== part);
+  run.salvage = run.salvage.filter((p) => p !== part);
+  gainScrap(run, scrapValue(part));
+  return null;
+}
+
+export function canPatch(run: Run, part: Part): boolean {
+  return !isWorking(part) && !part.patched && run.scrap >= patchCost;
+}
+
+export function patchPart(part: Part): void {
+  part.patched = true;
+  part.durability = Math.ceil(modelOf(part).durability / 2);
+}
+
+export function buyPatch(run: Run, part: Part): boolean {
+  if (!canPatch(run, part)) {
+    return false;
+  }
+  run.scrap -= patchCost;
+  patchPart(part);
+  return true;
+}
+
+/** Scrap for a repair of up to `amount` SI, limited by need and by scrap. */
+export function repairPrice(run: Run, amount: number): number {
+  const needed = Math.ceil(Math.min(amount, maxSi(run) - run.si) / siPerScrap);
+  return Math.max(0, Math.min(run.scrap, needed));
+}
+
+export function heal(run: Run, amount: number): void {
+  run.si = Math.min(maxSi(run), run.si + amount);
+}
+
+export function buyRepair(run: Run, amount: number): void {
+  const price = repairPrice(run, amount);
+  run.scrap -= price;
+  heal(run, price * siPerScrap);
+}
+
+export function upgradePrice(run: Run, upgrade: Upgrade): number | null {
+  return upgrade.costs[run.levels[upgrade.id]] ?? null;
+}
+
+export function buyUpgrade(run: Run, upgrade: Upgrade): boolean {
+  const price = upgradePrice(run, upgrade);
+  if (price === null || price > run.scrap) {
+    return false;
+  }
+  run.scrap -= price;
+  run.levels[upgrade.id] += 1;
+  if (upgrade.id === "hull") {
+    heal(run, siPerHull);
+  }
+  return true;
+}
+
+// The route
+
+export function isBossStop(run: Run): boolean {
+  return run.stop === stopsPerArea - 1;
+}
+
+function pick<T>(items: T[], random: Random): T | undefined {
+  return items[Math.floor(random() * items.length)];
+}
+
+function createFightOption(
+  run: Run,
+  design: EnemyDesign,
+  random: Random,
+): FightOption {
+  const partIds = [...design.parts];
+  // Some enemies carry an unexpected part, which keeps salvage surprising.
+  if (design.rank === "normal" && run.area > 0 && random() < 0.4) {
+    const index = Math.floor(random() * partIds.length);
+    const kind = partModels.get(partIds[index] ?? "")?.kind;
+    const other = pick(
+      [...partModels.values()].filter(
+        (m) => m.kind === kind && !partIds.includes(m.id),
+      ),
+      random,
+    );
+    if (other !== undefined) {
+      partIds[index] = other.id;
+    }
+  }
+  const growth = design.rank === "boss" ? 1 : 0.92 + 0.09 * run.stop;
+  return {
+    type: "fight",
+    enemy: design.id,
+    si: Math.round(design.si * growth),
+    parts: partIds.map((id) => createPart(id)),
+    spares: (design.spares ?? []).map((id) => createPart(id)),
+  };
+}
+
+export function createOptions(run: Run, random: Random): StopOption[] {
+  const local = enemyDesigns.filter((enemy) => enemy.area === run.area);
+  if (isBossStop(run)) {
+    return local
+      .filter((enemy) => enemy.rank === "boss")
+      .map((enemy) => createFightOption(run, enemy, random));
+  }
+
+  const options: StopOption[] = [];
+  const normal = local.filter((enemy) => enemy.rank === "normal");
+  const fresh = normal.filter((enemy) => !run.seen.includes(enemy.id));
+  const known = normal.filter((enemy) => run.seen.includes(enemy.id));
+  while (options.length < 2) {
+    const pool = fresh.length > 0 ? fresh : known;
+    const enemy = pick(pool, random);
+    if (enemy === undefined) {
+      break;
+    }
+    pool.splice(pool.indexOf(enemy), 1);
+    options.push(createFightOption(run, enemy, random));
+  }
+
+  const elite = local.find(
+    (enemy) => enemy.rank === "elite" && !run.seen.includes(enemy.id),
+  );
+  const encounter = pick(
+    encounters.filter(
+      (e) =>
+        !run.seen.includes(e.id) &&
+        (e.area === undefined || e.area === run.area),
+    ),
+    random,
+  );
+  const firstStop = run.area === 0 && run.stop === 0;
+  // The elite waits until later in the first area, when the player has a weapon.
+  const offerElite =
+    elite !== undefined &&
+    (run.area === 0 ? run.stop === 2 : random() < 0.45);
+  if (offerElite) {
+    options.push(createFightOption(run, elite, random));
+  } else if (encounter !== undefined && !firstStop) {
+    options.push({ type: "encounter", encounter: encounter.id });
+  }
+  return options;
+}
+
+export function playerSpec(run: Run): FighterSpec {
+  return {
+    name: "You",
+    si: run.si,
+    maxSi: maxSi(run),
+    armor: run.levels.plating,
+    parts: run.parts,
+    spares: run.spares,
+  };
+}
+
+export function enemySpec(option: FightOption): FighterSpec {
+  const design = findEnemy(option.enemy);
+  return {
+    name: design.name,
+    si: option.si,
+    maxSi: option.si,
+    armor: design.armor,
+    parts: option.parts,
+    spares: option.spares,
+    thermalTaken: design.thermalTaken,
+    shockTaken: design.shockTaken,
+  };
+}
+
+/** Scrap for winning, before any parts are broken down. */
+export function reward(run: Run, design: EnemyDesign): number {
+  const bonus = { normal: 0, elite: 14, boss: 24 }[design.rank];
+  return 10 + run.area * 4 + bonus;
+}
+
+function moveOn(run: Run, random: Random, stops = 1): void {
+  run.stop = Math.min(run.stop + stops, stopsPerArea - 1);
+  run.options = createOptions(run, random);
+}
+
+/** Applies the result of a fight, and moves on if the player won. */
+export function finishFight(
+  run: Run,
+  option: FightOption,
+  fight: Fight,
+  random: Random,
+): void {
+  const design = findEnemy(option.enemy);
+  run.seen.push(design.id);
+  run.stats.fightSeconds += fight.time;
+  run.si = Math.ceil(fight.player.si);
+  // A patched part that was disabled again is gone.
+  const survives = (part: Part) => isWorking(part) || !part.patched;
+  run.parts = fight.player.parts.filter(survives);
+  run.spares = fight.player.spares.filter(survives);
+  if (fight.winner !== "player") {
+    run.phase = "lost";
+    return;
+  }
+  run.stats.fightsWon += 1;
+  gainScrap(run, reward(run, design));
+  run.salvage = [...fight.enemy.parts, ...fight.enemy.spares].filter(isWorking);
+  for (const part of run.salvage) {
+    part.durability = Math.max(1, Math.round(part.durability));
+  }
+  for (const part of [...run.parts, ...run.spares]) {
+    part.durability = Math.ceil(part.durability);
+  }
+  run.phase = "workshop";
+  if (design.rank !== "boss") {
+    moveOn(run, random);
+    return;
+  }
+  if (run.area === areas.length - 1) {
+    run.phase = "won";
+    return;
+  }
+  run.area += 1;
+  run.stop = 0;
+  heal(run, Math.round(maxSi(run) * 0.35));
+  run.options = createOptions(run, random);
+}
+
+/** Leaves an encounter.  Some of them skip a stop. */
+export function finishEncounter(
+  run: Run,
+  id: string,
+  random: Random,
+  stops = 1,
+): void {
+  run.seen.push(id);
+  run.phase = "workshop";
+  moveOn(run, random, stops);
+}
+
+/** Breaks down unclaimed salvage and returns to the route. */
+export function leaveWorkshop(run: Run): void {
+  for (const part of [...run.salvage]) {
+    breakDown(run, part);
+  }
+  run.phase = "choose";
+}
+
+/** Reads a saved run, or returns null if it cannot be used. */
+export function parseRun(text: string | null): Run | null {
+  if (text === null) {
+    return null;
+  }
+  try {
+    const run = JSON.parse(text) as Run;
+    if (run.version !== runVersion) {
+      return null;
+    }
+    const parts = [
+      ...run.parts,
+      ...run.spares,
+      ...run.salvage,
+      ...run.options.flatMap((option) =>
+        option.type === "fight" ? [...option.parts, ...option.spares] : [],
+      ),
+    ];
+    parts.forEach(modelOf); // Throws if a component no longer exists.
+    areaAt(run.area);
+    reserveUids(parts);
+    return run;
+  } catch {
+    return null;
+  }
+}
