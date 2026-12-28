@@ -99,6 +99,14 @@ starts that stop again.
 | The Stormworks | Flooded power station | Fast, shielded, use shock | Lightning strikes the hotter robot |
 | The Port | Clean, bright, and orderly | Precise, mixed weapons | Enemy components slowly repair |
 
+### Difficulty
+
+The player picks Easy, Normal, or Hard at the start of a run, and it stays the same
+until the run ends.  Normal is the reference for all numbers.  Difficulty only
+changes the enemies: their SI, how long they aim before they fire, and how long
+they wait between attacks.  The player's robot, the parts, and the prices do not
+change.
+
 ## Between fights
 
 - **Salvage:** enemy components that survive the fight can be taken, and keep the

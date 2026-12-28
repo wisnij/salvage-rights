@@ -1,6 +1,7 @@
 // The screens between fights, apart from the workshop.
 
 import { areaAt, stopsPerArea } from "../rules/areas.ts";
+import { difficulties, findDifficulty, type DifficultyId } from "../rules/difficulty.ts";
 import { findEncounter, type Choice } from "../rules/encounters.ts";
 import { findEnemy } from "../rules/enemies.ts";
 import { modelOf } from "../rules/parts.ts";
@@ -38,6 +39,31 @@ export function titleScreen(options: {
       options.canContinue ? "Start again" : "Start walking",
     ),
     sound,
+  );
+}
+
+export function difficultyScreen(
+  onChoose: (difficulty: DifficultyId) => void,
+  onBack: () => void,
+): HTMLElement {
+  return h(
+    "div",
+    { class: "screen story" },
+    h("div", { class: "gap" }),
+    h(
+      "div",
+      { class: "panel" },
+      h("h2", {}, "How hard should it be?"),
+      ...difficulties.map((difficulty) =>
+        h(
+          "button",
+          { class: "option", onclick: () => onChoose(difficulty.id) },
+          h("strong", {}, difficulty.name),
+          h("span", {}, difficulty.description),
+        ),
+      ),
+      h("button", { class: "quiet", onclick: onBack }, "Back"),
+    ),
   );
 }
 
@@ -221,6 +247,7 @@ export function endScreen(run: Run, won: boolean, text: string, onDone: () => vo
   const minutes = Math.floor(run.stats.fightSeconds / 60);
   const seconds = Math.round(run.stats.fightSeconds % 60);
   const rows: [string, string][] = [
+    ["Difficulty", findDifficulty(run.difficulty).name],
     ["Reached", won ? "Orbit, and past it" : areaAt(run.area).name],
     ["Machines defeated", `${run.stats.fightsWon}`],
     ["Parts taken", `${run.stats.partsTaken}`],

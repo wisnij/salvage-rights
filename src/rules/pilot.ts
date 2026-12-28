@@ -68,7 +68,8 @@ export class EnemyPilot {
   }
 
   private nextDelay(): number {
-    return minDelay + this.random() * (maxDelay - minDelay);
+    const delay = minDelay + this.random() * (maxDelay - minDelay);
+    return delay * (this.habits.delayFactor ?? 1);
   }
 
   private considerEvading(fight: Fight): void {

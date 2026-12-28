@@ -1,7 +1,8 @@
 // Plays whole runs with simple automated players, to check the balance.
-// Usage: npm run simulate -- [runs per player] [novice|average|expert]
+// Usage: npm run simulate -- [runs per player] [novice|average|expert] [easy|normal|hard]
 
 import { areaAt } from "../src/rules/areas.ts";
+import { findDifficulty } from "../src/rules/difficulty.ts";
 import { findEncounter } from "../src/rules/encounters.ts";
 import { findEnemy } from "../src/rules/enemies.ts";
 import {
@@ -21,6 +22,7 @@ import {
   buyPatch,
   buyRepair,
   buyUpgrade,
+  enemyHabits,
   enemySpec,
   equip,
   finishEncounter,
@@ -75,7 +77,7 @@ const step = 0.05;
 function playFight(run: Run, option: FightOption, skill: Skill, random: Random): Fight {
   const design = findEnemy(option.enemy);
   const fight = new Fight(playerSpec(run), enemySpec(option), random, areaAt(run.area).conditions);
-  const pilot = new EnemyPilot(design.habits, random);
+  const pilot = new EnemyPilot(enemyHabits(run, design), random);
   const { player, enemy } = fight;
   let wait = skill.reaction;
   const judged = new Set<object>();
@@ -177,6 +179,7 @@ function useWorkshop(run: Run): void {
 
 const runs = Number(process.argv[2] ?? 150);
 const only = process.argv[3];
+const difficulty = findDifficulty(process.argv[4] ?? "normal");
 for (const skill of skills.filter((s) => only === undefined || s.name === only)) {
   const deaths = new Map<string, number>();
   const reached = [0, 0, 0, 0];
@@ -186,7 +189,7 @@ for (const skill of skills.filter((s) => only === undefined || s.name === only))
   let total = 0;
   for (let i = 0; i < runs; i++) {
     const random = seeded(i * 7919 + 17);
-    const run = startRun(random);
+    const run = startRun(random, difficulty.id);
     let lastArea = -1;
     while (run.phase !== "lost" && run.phase !== "won") {
       if (run.area !== lastArea) {
@@ -224,7 +227,7 @@ for (const skill of skills.filter((s) => only === undefined || s.name === only))
   }
   const percent = (n: number) => `${Math.round((100 * n) / runs)}%`;
   console.log(
-    `${skill.name}: won ${percent(won)}, reached areas ${reached.map(percent).join(" ")}, ` +
+    `${skill.name}, ${difficulty.id}: won ${percent(won)}, reached areas ${reached.map(percent).join(" ")}, ` +
       `seconds per fight ${seconds.map((s, a) => Math.round(s / Math.max(1, fights[a]!))).join(" ")}, ` +
       `fighting ${Math.round(total / runs / 60)} min per run`,
   );

@@ -10,6 +10,8 @@ export interface Habits {
   prefers?: PartKind;
   /** Multiplies the time it takes to aim. */
   aimFactor: number;
+  /** Multiplies the time that it waits between attacks.  The default is 1. */
+  delayFactor?: number;
   /** It does not fire if that would take its heat above this. */
   heatLimit: number;
   /** Chance to evade a slow shot that is on its way. */

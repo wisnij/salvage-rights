@@ -1,8 +1,9 @@
 // A whole run: the route, the player's robot, salvage, and scrap.
 
 import { areaAt, areas, stopsPerArea } from "./areas.ts";
+import { findDifficulty, type DifficultyId } from "./difficulty.ts";
 import { encounters } from "./encounters.ts";
-import { enemyDesigns, findEnemy, type EnemyDesign } from "./enemies.ts";
+import { enemyDesigns, findEnemy, type EnemyDesign, type Habits } from "./enemies.ts";
 import type { Fight, FighterSpec, Random } from "./fight.ts";
 import {
   createPart,
@@ -82,6 +83,7 @@ export interface RunStats {
 /** Plain data, so that it can be saved. */
 export interface Run {
   version: number;
+  difficulty: DifficultyId;
   area: number;
   stop: number;
   phase: "choose" | "workshop" | "lost" | "won";
@@ -106,9 +108,10 @@ const basePower = 4;
 export const siPerScrap = 4;
 export const patchCost = 12;
 
-export function startRun(random: Random): Run {
+export function startRun(random: Random, difficulty: DifficultyId = "normal"): Run {
   const run: Run = {
     version: runVersion,
+    difficulty,
     area: 0,
     stop: 0,
     phase: "choose",
@@ -340,7 +343,7 @@ function createFightOption(
   return {
     type: "fight",
     enemy: design.id,
-    si: Math.round(design.si * growth),
+    si: Math.round(design.si * growth * findDifficulty(run.difficulty).enemySi),
     parts: partIds.map((id) => createPart(id, 1, design.style)),
     spares: (design.spares ?? []).map((id) => createPart(id, 1, design.style)),
   };
@@ -414,6 +417,16 @@ export function enemySpec(option: FightOption): FighterSpec {
     spares: option.spares,
     thermalTaken: design.thermalTaken,
     shockTaken: design.shockTaken,
+  };
+}
+
+/** How an enemy behaves at the difficulty of this run. */
+export function enemyHabits(run: Run, design: EnemyDesign): Habits {
+  const { aimTime, attackDelay } = findDifficulty(run.difficulty);
+  return {
+    ...design.habits,
+    aimFactor: design.habits.aimFactor * aimTime,
+    delayFactor: (design.habits.delayFactor ?? 1) * attackDelay,
   };
 }
 
@@ -497,10 +510,12 @@ export function parseRun(text: string | null): Run | null {
     return null;
   }
   try {
-    const run = JSON.parse(text) as Run;
+    // Runs that were saved before there was a choice of difficulty are normal.
+    const run = { difficulty: "normal", ...(JSON.parse(text) as object) } as Run;
     if (run.version !== runVersion) {
       return null;
     }
+    findDifficulty(run.difficulty); // Throws if it is unknown.
     const parts = [
       ...run.parts,
       ...run.spares,

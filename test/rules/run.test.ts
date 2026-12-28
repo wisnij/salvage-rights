@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { areas, stopsPerArea } from "../../src/rules/areas.ts";
 import { encounters } from "../../src/rules/encounters.ts";
-import { enemyDesigns } from "../../src/rules/enemies.ts";
+import { difficulties } from "../../src/rules/difficulty.ts";
+import { enemyDesigns, findEnemy } from "../../src/rules/enemies.ts";
 import { Fight } from "../../src/rules/fight.ts";
 import {
   createPart,
@@ -16,6 +17,7 @@ import {
   buyRepair,
   buyUpgrade,
   createOptions,
+  enemyHabits,
   enemySpec,
   equip,
   finishFight,
@@ -226,7 +228,35 @@ describe("the route", () => {
   });
 });
 
+describe("difficulty", () => {
+  it("keeps the designed enemies in the middle, between easier and harder ones", () => {
+    const measured = difficulties.map(({ id }) => {
+      const run = startRun(random, id);
+      const option = firstFight(run);
+      const { habits } = findEnemy(option.enemy);
+      const { aimFactor, delayFactor } = enemyHabits(run, findEnemy(option.enemy));
+      return { si: option.si, aim: aimFactor / habits.aimFactor, delay: delayFactor ?? 1 };
+    });
+    expect(measured).toHaveLength(3);
+    const [easy, normal, hard] = measured;
+    expect(normal).toMatchObject({ aim: 1, delay: 1 });
+    expect(easy!.si).toBeLessThan(normal!.si);
+    expect(hard!.si).toBeGreaterThan(normal!.si);
+    expect(easy!.aim).toBeGreaterThan(1);
+    expect(hard!.aim).toBeLessThan(1);
+    expect(easy!.delay).toBeGreaterThan(1);
+    expect(hard!.delay).toBeLessThan(1);
+  });
+});
+
 describe("saving", () => {
+  it("keeps the difficulty, and treats older runs as normal", () => {
+    const run = startRun(random, "hard");
+    expect(parseRun(JSON.stringify(run))?.difficulty).toBe("hard");
+    const { difficulty: _, ...old } = run;
+    expect(parseRun(JSON.stringify(old))?.difficulty).toBe("normal");
+  });
+
   it("restores a run", () => {
     const run = startRun(random);
     expect(parseRun(JSON.stringify(run))).toEqual(run);
@@ -237,6 +267,7 @@ describe("saving", () => {
     expect(parseRun(null)).toBeNull();
     expect(parseRun("{")).toBeNull();
     expect(parseRun(JSON.stringify({ ...run, version: -1 }))).toBeNull();
+    expect(parseRun(JSON.stringify({ ...run, difficulty: "gone" }))).toBeNull();
     const text = JSON.stringify(run).replaceAll('"cell"', '"gone"');
     expect(parseRun(text)).toBeNull();
   });

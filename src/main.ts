@@ -3,6 +3,7 @@
 import { Sound } from "./audio.ts";
 import { areaAt, stopsPerArea } from "./rules/areas.ts";
 import { findEnemy } from "./rules/enemies.ts";
+import { findDifficulty, type DifficultyId } from "./rules/difficulty.ts";
 import {
   canFire,
   Fight,
@@ -13,6 +14,7 @@ import {
 import { createPart, isWorking, modelOf, type Part } from "./rules/parts.ts";
 import { EnemyPilot } from "./rules/pilot.ts";
 import {
+  enemyHabits,
   enemySpec,
   finishEncounter,
   finishFight,
@@ -34,6 +36,7 @@ import { FightHud } from "./ui/fightHud.ts";
 import {
   chooseScreen,
   dialog,
+  difficultyScreen,
   encounterScreen,
   endScreen,
   finaleScreen,
@@ -185,7 +188,7 @@ class Game {
         canContinue: this.run !== null,
         muted: this.sound.muted,
         onContinue: () => this.resumeRun(),
-        onNew: () => this.newRun(),
+        onNew: () => this.showDifficulties(),
         onSound: () => this.sound.toggle(),
       }),
     );
@@ -207,8 +210,17 @@ class Game {
     }
   }
 
-  private newRun(): void {
-    this.run = startRun(Math.random);
+  private showDifficulties(): void {
+    this.show(
+      difficultyScreen(
+        (difficulty) => this.newRun(difficulty),
+        () => this.showTitle(),
+      ),
+    );
+  }
+
+  private newRun(difficulty: DifficultyId): void {
+    this.run = startRun(Math.random, difficulty);
     this.save();
     this.enterArea(0);
     this.stage.setPlayer(this.run.parts);
@@ -326,7 +338,7 @@ class Game {
     this.showOverlay(
       dialog(
         "Menu",
-        ["Your run is saved."],
+        [`Your run is saved.  Difficulty: ${findDifficulty(this.currentRun().difficulty).name}.`],
         [
           h("button", { class: "primary", onclick: () => this.closeOverlay() }, "Go on"),
           this.soundButton(),
@@ -404,7 +416,7 @@ class Game {
     this.battle = {
       option,
       fight,
-      pilot: new EnemyPilot(design.habits, Math.random),
+      pilot: new EnemyPilot(enemyHabits(run, design), Math.random),
       hud,
       ready: [],
       picked: null,

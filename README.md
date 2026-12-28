@@ -16,8 +16,8 @@ Requires Node.js 22.18 or later.
 - `npm run check`: check the types.
 - `npm test`: run the tests.
 - `npm run simulate`: play many runs with simulated players of three skill
-  levels, to check the balance.  Add `-- 500 expert` to choose the number of runs
-  and the skill.
+  levels, to check the balance.  Add `-- 500 expert hard` to choose the number of
+  runs, the skill, and the difficulty.
 - `npm run build`: build the site into `dist/`.
 
 Every push to `master` runs the checks and tests, and then deploys the game to
