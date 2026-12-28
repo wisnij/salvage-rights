@@ -49,7 +49,16 @@ sooner.
 - **Scrap:** a minor resource that is spent on repairs.
 - **Diminishing returns:** each repair to the same component is less effective
   than the last, until it cannot be repaired at all.  This pushes the player to
-  replace worn parts with salvaged ones.
+  replace worn parts with salvaged ones.  SI repairs do not have diminishing
+  returns.
+
+### Salvage and spares
+
+- **Salvaged condition:** salvaged components keep the damage they took in the
+  fight.
+- **Spares:** the player can carry a limited number of spare components.
+- **Swapping during a fight (tentative):** the player can swap in a spare during
+  a fight, but it takes time, so it is a risk.
 
 ## Assumptions to confirm
 
@@ -59,9 +68,13 @@ sooner.
 
 ## Open questions
 
-- Do diminishing returns also apply to SI repairs?
-- Do salvaged components keep the damage they took in the fight?
-- Can the player carry spare components, and if so, how many?
+- How do diminishing repairs work?  Proposal: each repair permanently lowers the
+  component's maximum health.
+- How do we stop a damaged robot from falling further and further behind?
+  Proposals: every fight offers at least one usable replacement part, and the
+  player has a basic built-in weapon that cannot be disabled.
+- How many spares can the player carry?
+- What is the cost of swapping during a fight, besides time?
 
 ## Future ideas
 
