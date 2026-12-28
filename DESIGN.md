@@ -105,9 +105,12 @@ starts that stop again.
 
 The player picks Easy, Normal, or Hard at the start of a run, and it stays the same
 until the run ends.  Normal is the reference for all numbers.  Difficulty only
-changes the enemies: their SI, how long they aim before they fire, and how long
-they wait between attacks.  The player's robot, the parts, and the prices do not
-change.
+changes the enemies: their SI, the damage they deal, how long they aim before they
+fire, and how long they wait between attacks.  The player's robot, the parts, and
+the prices do not change.
+
+Easy should let a new player finish a run, so enemies deal only 60% of their normal
+damage.  The simulated novice wins about 90% of runs on Easy.
 
 ## Between fights
 

@@ -424,7 +424,7 @@ export function playerSpec(run: Run): FighterSpec {
   };
 }
 
-export function enemySpec(option: FightOption): FighterSpec {
+export function enemySpec(run: Run, option: FightOption): FighterSpec {
   const design = findEnemy(option.enemy);
   return {
     name: design.name,
@@ -435,6 +435,7 @@ export function enemySpec(option: FightOption): FighterSpec {
     spares: option.spares,
     thermalTaken: design.thermalTaken,
     shockTaken: design.shockTaken,
+    damageDealt: findDifficulty(run.difficulty).enemyDamage,
   };
 }
 

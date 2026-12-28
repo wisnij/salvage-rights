@@ -144,6 +144,21 @@ describe("damage types", () => {
     expect(mirrored.enemy.heat).toBeCloseTo(17 * 0.4);
   });
 
+  it("damage follows the fighter's multiplier, including splash", () => {
+    const hurt = (damageDealt: number) => {
+      const fight = newFight(spec(["thumper"], { damageDealt }), spec(["cell", "walker"]));
+      const [cell, walker] = fight.enemy.parts;
+      const before = [cell!.durability, walker!.durability, fight.enemy.si];
+      shoot(fight, "player", "thumper", cell!);
+      return [cell!.durability, walker!.durability, fight.enemy.si].map((n, i) => before[i]! - n);
+    };
+    const full = hurt(1);
+    hurt(0.5).forEach((damage, i) => {
+      expect(full[i]).toBeGreaterThan(0);
+      expect(damage).toBeCloseTo(full[i]! / 2);
+    });
+  });
+
   it("blast weapons splash onto other components", () => {
     const fight = newFight(spec(["thumper"]), spec(["drum", "fins"]));
     shoot(fight, "player", "thumper", "frame");

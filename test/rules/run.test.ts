@@ -49,7 +49,7 @@ function firstFight(run: Run): FightOption {
 /** Ends a fight at once. */
 function win(run: Run, change: (fight: Fight) => void = () => {}): void {
   const option = firstFight(run);
-  const fight = new Fight(playerSpec(run), enemySpec(option), random);
+  const fight = new Fight(playerSpec(run), enemySpec(run, option), random);
   change(fight);
   fight.enemy.si = 0;
   fight.step(0.01);
@@ -313,7 +313,7 @@ describe("the route", () => {
   it("ends when the player loses", () => {
     const run = startRun(random);
     const option = firstFight(run);
-    const fight = new Fight(playerSpec(run), enemySpec(option), random);
+    const fight = new Fight(playerSpec(run), enemySpec(run, option), random);
     fight.player.si = 0;
     fight.step(0.01);
     finishFight(run, option, fight, random);
@@ -328,12 +328,14 @@ describe("difficulty", () => {
       const option = firstFight(run);
       const { habits } = findEnemy(option.enemy);
       const { aimFactor, delayFactor } = enemyHabits(run, findEnemy(option.enemy));
-      return { si: option.si, aim: aimFactor / habits.aimFactor, delay: delayFactor ?? 1 };
+      const damage = enemySpec(run, option).damageDealt;
+      return { si: option.si, aim: aimFactor / habits.aimFactor, delay: delayFactor ?? 1, damage };
     });
     expect(measured).toHaveLength(3);
     const [easy, normal, hard] = measured;
-    expect(normal).toMatchObject({ aim: 1, delay: 1 });
+    expect(normal).toMatchObject({ aim: 1, delay: 1, damage: 1 });
     expect(easy!.si).toBeLessThan(normal!.si);
+    expect(easy!.damage).toBeLessThan(1);
     expect(hard!.si).toBeGreaterThan(normal!.si);
     expect(easy!.aim).toBeGreaterThan(1);
     expect(hard!.aim).toBeLessThan(1);

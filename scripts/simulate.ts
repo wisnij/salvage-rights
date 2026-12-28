@@ -76,7 +76,7 @@ const step = 0.05;
 
 function playFight(run: Run, option: FightOption, skill: Skill, random: Random): Fight {
   const design = findEnemy(option.enemy);
-  const fight = new Fight(playerSpec(run), enemySpec(option), random, areaAt(run.area).conditions);
+  const fight = new Fight(playerSpec(run), enemySpec(run, option), random, areaAt(run.area).conditions);
   const pilot = new EnemyPilot(enemyHabits(run, design), random);
   const { player, enemy } = fight;
   let wait = skill.reaction;

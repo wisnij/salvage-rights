@@ -70,6 +70,8 @@ export interface FighterSpec {
   /** SI damage multipliers that belong to the frame itself. */
   thermalTaken?: number;
   shockTaken?: number;
+  /** Multiplies the damage of this fighter's weapons. */
+  damageDealt?: number;
 }
 
 export interface Aim {
@@ -644,7 +646,10 @@ export class Fight {
       target !== "frame" &&
       this.random() < (sensorsOf(this[side])?.critChance ?? 0);
 
-    let factor = typeFactor(defender, weapon) * (critical ? rules.critFactor : 1);
+    let factor =
+      typeFactor(defender, weapon) *
+      (critical ? rules.critFactor : 1) *
+      (this[side].damageDealt ?? 1);
     if (defender.shutdown) {
       factor *= rules.shutdownDamageTaken;
     }
@@ -735,9 +740,10 @@ export class Fight {
       }
     }
     if (weapon.splash !== undefined) {
+      const splash = weapon.splash * (this[otherSide(side)].damageDealt ?? 1);
       for (const part of fighter.parts) {
         if (part !== target && isWorking(part)) {
-          this.damagePart(side, part, weapon.splash);
+          this.damagePart(side, part, splash);
         }
       }
     }

@@ -398,7 +398,7 @@ class Game {
     const design = findEnemy(option.enemy);
     const fight = new Fight(
       playerSpec(run),
-      enemySpec(option),
+      enemySpec(run, option),
       Math.random,
       areaAt(run.area).conditions,
     );
