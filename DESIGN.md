@@ -27,6 +27,15 @@ and upgrades by taking parts from defeated enemies.
 - **First enemy:** weak, with two or three salvageable components, so that one
   mistake does not leave a new player with nothing.
 
+### Run structure
+
+- **Roguelike runs:** a run is eight fights, ending in a boss.  After a loss, the
+  player starts over.  Eight is a starting value to adjust in playtesting.
+- **Choice of opponent:** between fights, the player picks one of two or three
+  opponents, and can see their components before choosing.
+- **Always forward:** every choice moves the run forward.  The player cannot go
+  back or repeat a fight, so they cannot farm weak enemies for scrap.
+
 ### Major components
 
 | Component | What it does | Effect when lost |
@@ -88,17 +97,12 @@ sooner.
 
 ## Assumptions to confirm
 
-- **Structure:** roguelike runs.  Short runs of escalating fights, starting over
-  after a loss.
 - **Platform:** web app in TypeScript, playable in a mobile browser.
-
-## Open questions
-
-- Can the player choose their fights?  Proposal: between fights, the player picks
-  one of two or three visible opponents, and every choice moves the run forward.
 
 ## Future ideas
 
+- **Other choices between fights:** sometimes offer an option that is not a normal
+  fight, such as a random encounter or a risky shortcut.
 - **Weight:** a third equipment limit, with increasing penalties to dodging and
   speed as the robot gets heavier.  The frame could set this limit.  Spares count
   towards the weight.
