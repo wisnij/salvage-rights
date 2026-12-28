@@ -8,6 +8,9 @@ and upgrades by taking parts from defeated enemies.
 - **Improvisation over optimization:** the player should keep adapting to the
   parts they have and the damage they take.  No single loadout should last a
   whole run.
+- **Rising difficulty:** fights start easy and get harder over time.
+- **No grinding:** upgrades are the parts that an enemy visibly has, not random
+  drops.  The player should have no reason to fight weak enemies repeatedly.
 
 ## MVP decisions
 
@@ -22,6 +25,21 @@ and upgrades by taking parts from defeated enemies.
 - **Power:** hard cap on what can be equipped at the same time.
 - **Heat:** builds up during combat, with increasing penalties as it rises.
 
+- **First enemy:** weak, with two or three salvageable components, so that one
+  mistake does not leave a new player with nothing.
+
+### Major components
+
+| Component | What it does | Effect when lost |
+|---|---|---|
+| Weapon (up to two) | Attacks on a timer | That attack is gone |
+| Generator | Sets the power cap | Weapons charge more slowly |
+| Radiator | Removes heat | Heat builds up faster |
+| Legs | Give a chance to dodge | The robot is easier to hit |
+| Sensors | Improve accuracy against components | Shots at components often hit the frame instead |
+
+The player starts with a basic frame, generator, and legs, and finds the rest.
+
 ### Damage
 
 Structural integrity (SI) is the robot's overall health.  A robot is defeated
@@ -32,9 +50,7 @@ damage rules apply to the player and to enemies.
 - **Component hits:** damage the component, and also deal a small amount of SI
   damage.
 - **Component loss:** a component with zero durability stops working and can no
-  longer be targeted.  Losing any component has a real effect.  For example,
-  losing a radiator speeds up heat buildup, and losing a generator slows weapon
-  charging.
+  longer be targeted.  Each loss has the effect listed under "Major components".
 - **Weapon specialties:** some weapons are better against components, and others
   are better against the frame.
 - **Frame as equipment:** the frame can be upgraded, and sets maximum SI.
@@ -50,7 +66,7 @@ sooner.
 - **Scrap:** a minor resource that is spent on repairs.
 - **Patching:** when one of the player's components reaches zero durability, it
   is disabled, not destroyed.  It can be repaired once, and is then marked as
-  "patched".  If a patched component reaches zero durability again, it is
+  "patched".  Patching restores half of its maximum durability.  If a patched component reaches zero durability again, it is
   destroyed.  This pushes the player to replace worn parts with salvaged ones.
 - **No partial repairs:** a component that is damaged but not disabled cannot be
   repaired.
@@ -78,11 +94,8 @@ sooner.
 
 ## Open questions
 
-- How much durability does patching restore?  Proposal: half of the component's
-  maximum.
-- Does the first fight need special rules, so that a new player cannot destroy
-  everything worth salvaging?  Proposal: a weak first enemy with two or three
-  salvageable components.
+- Can the player choose their fights?  Proposal: between fights, the player picks
+  one of two or three visible opponents, and every choice moves the run forward.
 
 ## Future ideas
 
