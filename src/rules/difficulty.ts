@@ -1,4 +1,4 @@
-// The difficulty settings.  They only change the enemies.
+// The difficulty settings.  They change the enemies, and what the player is told.
 
 export type DifficultyId = "easy" | "normal" | "hard";
 
@@ -14,6 +14,8 @@ export interface Difficulty {
   attackDelay: number;
   /** Multiplies the damage that enemies deal. */
   enemyDamage: number;
+  /** True if the player sees how to defeat each enemy before a fight. */
+  hints: boolean;
 }
 
 export const difficulties: readonly Difficulty[] = [
@@ -25,6 +27,7 @@ export const difficulties: readonly Difficulty[] = [
     aimTime: 1.3,
     attackDelay: 2.2,
     enemyDamage: 0.6,
+    hints: true,
   },
   {
     id: "normal",
@@ -34,15 +37,17 @@ export const difficulties: readonly Difficulty[] = [
     aimTime: 1,
     attackDelay: 1,
     enemyDamage: 1,
+    hints: true,
   },
   {
     id: "hard",
     name: "Hard",
-    description: "Enemies are tougher, attack more often, and give you less warning",
+    description: "Enemies are tougher, attack more often, and warn you less.  No hints",
     enemySi: 1.15,
     aimTime: 0.85,
     attackDelay: 0.6,
     enemyDamage: 1,
+    hints: false,
   },
 ];
 

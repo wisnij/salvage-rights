@@ -132,7 +132,7 @@ function fightCard(run: Run, option: FightOption, open: boolean, onPick: () => v
     ),
     h("div", { class: "chips" }, ...parts),
     open && h("p", { class: "description" }, enemy.description),
-    open && h("p", {}, enemy.hint),
+    open && findDifficulty(run.difficulty).hints && h("p", {}, enemy.hint),
     open && h("button", { class: "primary", onclick: onStart }, "Fight"),
   );
 }
