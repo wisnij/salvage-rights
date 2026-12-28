@@ -14,6 +14,8 @@ and upgrades by taking parts from defeated enemies.
 
 ## MVP decisions
 
+- **Platform:** web app in TypeScript with plain HTML and CSS, playable in a
+  mobile browser.  There is no game engine.
 - **Combat:** semi-real-time.  Weapons charge on timers, and the player chooses
   targets as they become ready.
 - **Major components:** can be targeted individually.  They can be salvaged only
@@ -94,10 +96,6 @@ sooner.
   The slot is offline until the swap finishes, and a new weapon arrives
   uncharged.
 - **Enemies:** do not have spares and cannot swap components.
-
-## Assumptions to confirm
-
-- **Platform:** web app in TypeScript, playable in a mobile browser.
 
 ## Future ideas
 
