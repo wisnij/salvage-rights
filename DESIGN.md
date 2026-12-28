@@ -89,7 +89,8 @@ A run passes through four areas.  Each area has several stops and ends with a
 boss.  At each stop, the player picks one of three options: normal enemies, a
 tougher enemy with better parts, or an encounter.  They can see an enemy's
 components before choosing.  After a loss, the player starts over.  Nothing
-carries over between runs.  Progress is saved between stops.
+carries over between runs.  Progress is saved between stops, so leaving a fight
+starts that stop again.
 
 | Area | Setting | Enemies | Local rule |
 |---|---|---|---|

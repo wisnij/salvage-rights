@@ -1,17 +1,33 @@
-# Robot game (name TBD)
+# Salvage Rights (working title)
 
-A mobile-friendly robot combat game.  The current version is a prototype of a
-single fight.  See [DESIGN.md](DESIGN.md) for the design.
+A mobile-friendly robot combat game.  Defeat hostile machines, take their parts,
+and walk your robot across a planet to the last spaceport.  See
+[DESIGN.md](DESIGN.md) for the design, which includes story spoilers.
 
 ## Development
 
-Requires Node.js 22.12 or later.
+Requires Node.js 22.18 or later.
 
 - `npm install`: install the dependencies.
 - `npm run dev`: start a local server.  Add `-- --host` to open the game from a
   phone on the same network.
+- `npm run check`: check the types.
 - `npm test`: run the tests.
+- `npm run simulate`: play many runs with simulated players of three skill
+  levels, to check the balance.  Add `-- 500 expert` to choose the number of runs
+  and the skill.
 - `npm run build`: build the site into `dist/`.
 
-The combat rules and their numbers are in `src/fight.ts`, and the robots are in
-`src/robots.ts`.
+## Code
+
+- `src/rules/`: the game rules and their numbers, without any interface.  Parts
+  are in `parts.ts`, enemies in `enemies.ts`, combat in `fight.ts`, and prices and
+  upgrades in `run.ts`.
+- `src/scene/`: the 3D graphics, which use three.js.
+- `src/ui/`: the screens and the controls during a fight.
+- `src/story.ts`: the story text.
+- `src/audio.ts`: the synthesized sounds.
+- `src/main.ts`: connects everything.
+
+In a fight, a keyboard also works: 1 to 9 attack a target, E evades, V vents, and
+P pauses.
