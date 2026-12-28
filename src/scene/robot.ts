@@ -26,6 +26,7 @@ const soot = new THREE.Color(0x14110f);
 const white = new THREE.Color(0xffffff);
 const heatRed = new THREE.Color(0xff3a10);
 
+/** The place of each weapon slot: two hands, and then the shoulders. */
 const weaponMounts: [number, number, number][] = [
   [-0.86, 0.3, 0.05],
   [0.86, 0.3, 0.05],
@@ -128,7 +129,7 @@ export class RobotModel {
 
   /** Rebuilds the model if the parts have changed. */
   setParts(parts: Part[]): void {
-    const key = parts.map((part) => part.uid).join();
+    const key = parts.map((part) => `${part.uid}:${part.slot}`).join();
     if (key === this.partKey) {
       return;
     }
@@ -139,10 +140,10 @@ export class RobotModel {
     this.fists = [];
 
     this.hipHeight = 0.62;
-    let weapons = 0;
-    let moduleCount = 0;
+    const armed = new Set<number>();
     for (const part of parts) {
       const { kind } = modelOf(part);
+      const slot = part.slot ?? 0;
       const materials = createMaterials(palettes[part.origin]);
       const shape = partShape(part.model);
       const group = shape.builder.build(materials);
@@ -153,16 +154,15 @@ export class RobotModel {
       } else {
         this.upper.add(group);
         if (kind === "weapon") {
-          rest.set(...(weaponMounts[weapons] ?? [0, 1.4, 0]));
-          weapons += 1;
+          rest.set(...(weaponMounts[slot] ?? [0, 1.4, 0]));
+          armed.add(slot);
         } else {
           rest.set(...mounts[kind]);
         }
         if (kind === "module") {
           // A second module moves forward a little, so that both can be seen.
-          rest.z += moduleCount * 0.09;
-          group.rotation.y = moduleCount * Math.PI;
-          moduleCount += 1;
+          rest.z += slot * 0.09;
+          group.rotation.y = slot * Math.PI;
         }
       }
       group.position.copy(rest);
@@ -183,10 +183,10 @@ export class RobotModel {
       });
     }
     // Fists fill any arm without a weapon.
-    for (let i = weapons; i < 2; i++) {
+    for (const hand of [0, 1].filter((slot) => !armed.has(slot))) {
       const materials = createMaterials(palettes[this.style]);
       const group = partShape("punch").builder.build(materials);
-      group.position.set(...weaponMounts[i]!);
+      group.position.set(...weaponMounts[hand]!);
       this.upper.add(group);
       this.fists.push({ group, materials });
     }

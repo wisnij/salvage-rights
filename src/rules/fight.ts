@@ -1,6 +1,8 @@
 // Combat rules.  This module has no knowledge of the interface or graphics.
 
 import {
+  bySlot,
+  freeSlot,
   isWorking,
   modelOf,
   punch,
@@ -97,6 +99,7 @@ export interface Fighter extends FighterSpec {
   heat: number;
   shield: number;
   shieldWait: number;
+  /** The punch, and then the other weapons in the order of their slots. */
   weapons: Weapon[];
   evadeLeft: number;
   evadeCooldown: number;
@@ -197,6 +200,7 @@ export function createFighter(spec: FighterSpec): Fighter {
       createWeapon(null),
       ...spec.parts
         .filter((part) => modelOf(part).kind === "weapon")
+        .sort(bySlot)
         .map(createWeapon),
     ],
     evadeLeft: 0,
@@ -553,21 +557,25 @@ export class Fight {
       return;
     }
     fighter.swap = null;
-    fighter.spares = fighter.spares.filter((part) => part !== swap.incoming);
-    if (swap.outgoing === null) {
-      fighter.parts.push(swap.incoming);
+    const { incoming, outgoing } = swap;
+    const { kind } = modelOf(incoming);
+    fighter.spares = fighter.spares.filter((part) => part !== incoming);
+    if (outgoing === null) {
+      incoming.slot = freeSlot(fighter.parts, kind);
+      fighter.parts.push(incoming);
     } else {
-      fighter.parts[fighter.parts.indexOf(swap.outgoing)] = swap.incoming;
-      fighter.spares.push(swap.outgoing);
+      incoming.slot = outgoing.slot;
+      outgoing.slot = null;
+      fighter.parts[fighter.parts.indexOf(outgoing)] = incoming;
+      fighter.spares.push(outgoing);
     }
-    if (modelOf(swap.incoming).kind === "weapon") {
-      const weapon = createWeapon(swap.incoming);
-      const index = fighter.weapons.findIndex((w) => w.part === swap.outgoing);
-      if (swap.outgoing === null || index < 0) {
-        fighter.weapons.push(weapon);
-      } else {
-        fighter.weapons[index] = weapon;
-      }
+    if (kind === "weapon") {
+      const [fist, ...others] = fighter.weapons.filter(
+        (w) => w.part === null || w.part !== outgoing,
+      );
+      const next = others.findIndex((w) => w.part !== null && bySlot(w.part, incoming) > 0);
+      others.splice(next < 0 ? others.length : next, 0, createWeapon(incoming));
+      fighter.weapons = [fist!, ...others];
     }
     this.events.push({ type: "swapped", side, swap });
   }

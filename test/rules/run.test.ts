@@ -5,6 +5,7 @@ import { difficulties } from "../../src/rules/difficulty.ts";
 import { enemyDesigns, findEnemy } from "../../src/rules/enemies.ts";
 import { Fight } from "../../src/rules/fight.ts";
 import {
+  assignSlots,
   createPart,
   findModel,
   modelOf,
@@ -25,6 +26,7 @@ import {
   maxSi,
   parseRun,
   partRepairPrice,
+  partsOfKind,
   playerSpec,
   scrapValue,
   startRun,
@@ -113,18 +115,52 @@ describe("salvage", () => {
     expect(run.salvage).toEqual([cell]);
   });
 
-  it("keeps the other weapon in its hand when one is replaced", () => {
-    for (const hand of [0, 1]) {
+  describe("with a weapon in each slot", () => {
+    /** A run with three weapons, and no limit from power. */
+    function armedRun(): { run: Run; weapons: Part[] } {
       const run = startRun(random);
-      const weapons = [createPart("rattler"), createPart("lancet")];
-      run.parts.push(...weapons);
-      const breaker = createPart("breaker");
-      run.salvage = [breaker];
-      expect(equip(run, breaker, weapons[hand]!)).toBeNull();
-      const expected = ["rattler", "lancet"];
-      expected[hand] = "breaker";
-      expect(modelIds(run.parts)).toEqual(["cell", "walker", ...expected]);
+      run.levels.mount = 1;
+      const weapons = ["rattler", "lancet", "rattler"].map((id) => createPart(id));
+      run.parts = assignSlots([createPart("bank"), createPart("walker"), ...weapons]);
+      return { run, weapons };
     }
+
+    /** The uid of the weapon in each slot, or null for an empty slot. */
+    function weaponSlots(run: Run): (number | null)[] {
+      const weapons = partsOfKind(run, "weapon");
+      return [0, 1, 2].map((slot) => weapons.find((w) => w.slot === slot)?.uid ?? null);
+    }
+
+    it.each([0, 1, 2])("changes only slot %i", (slot) => {
+      const { run, weapons } = armedRun();
+      const expected: (number | null)[] = weapons.map((w) => w.uid);
+      expect(weaponSlots(run)).toEqual(expected);
+
+      const rattler = createPart("rattler");
+      run.salvage = [rattler];
+      expect(equip(run, rattler, weapons[slot]!)).toBeNull();
+      expected[slot] = rattler.uid;
+      expect(weaponSlots(run)).toEqual(expected);
+
+      expect(stow(run, rattler)).toBeNull();
+      expected[slot] = null;
+      expect(weaponSlots(run)).toEqual(expected);
+
+      expect(equip(run, rattler, null)).toBeNull();
+      expected[slot] = rattler.uid;
+      expect(weaponSlots(run)).toEqual(expected);
+
+      expect(breakDown(run, rattler)).toBeNull();
+      expected[slot] = null;
+      expect(weaponSlots(run)).toEqual(expected);
+    });
+
+    it("keeps the slots when a weapon is destroyed in a fight", () => {
+      const { run, weapons } = armedRun();
+      win(run, () => (weapons[0]!.durability = 0));
+      expect(weaponSlots(run)).toEqual([null, weapons[1]!.uid, weapons[2]!.uid]);
+      expect(run.salvage.every((part) => part.slot === null)).toBe(true);
+    });
   });
 
   it("respects the slots and the power cap", () => {
@@ -312,6 +348,14 @@ describe("saving", () => {
     expect(parseRun(JSON.stringify(run))?.difficulty).toBe("hard");
     const { difficulty: _, ...old } = run;
     expect(parseRun(JSON.stringify(old))?.difficulty).toBe("normal");
+  });
+
+  it("gives slots to the parts of older runs, in their order", () => {
+    const run = startRun(random);
+    run.parts = assignSlots([...run.parts, createPart("rattler"), createPart("lancet")]);
+    const old = JSON.stringify(run, (key, value: unknown) => (key === "slot" ? undefined : value));
+    expect(old).not.toContain("slot");
+    expect(parseRun(old)).toEqual(run);
   });
 
   it("restores a run", () => {

@@ -13,7 +13,7 @@ import {
   type Target,
   type Weapon,
 } from "../../src/rules/fight.ts";
-import { createPart, type Part } from "../../src/rules/parts.ts";
+import { assignSlots, createPart, type Part } from "../../src/rules/parts.ts";
 
 /** A roll that never dodges, strays, or crits. */
 const steady = () => 0.99;
@@ -24,7 +24,7 @@ function spec(parts: string[], extra: Partial<FighterSpec> = {}): FighterSpec {
     si: 100,
     maxSi: 100,
     armor: 0,
-    parts: parts.map((id) => createPart(id)),
+    parts: assignSlots(parts.map((id) => createPart(id))),
     spares: [],
     ...extra,
   };
@@ -289,6 +289,27 @@ describe("swapping", () => {
     }
     expect(weaponOf(fight, "player", "lancet").charge).toBeLessThan(0.05);
     expect(fight.player.spares).toEqual([rattler]);
+  });
+
+  it("uses the slot of the old weapon, and leaves the others alone", () => {
+    const spare = createPart("breaker");
+    const fight = newFight(spec(["rattler", "lancet"], { spares: [spare] }), spec([]));
+    const [rattler, lancet] = fight.player.parts;
+    fight.startSwap("player", spare, rattler!);
+    fight.step(rules.swapSeconds);
+    expect([spare.slot, lancet!.slot, rattler!.slot]).toEqual([0, 1, null]);
+    expect(fight.player.weapons.map((w) => w.model.id)).toEqual(["punch", "breaker", "lancet"]);
+  });
+
+  it("fills an empty slot without moving the other weapon", () => {
+    const spare = createPart("breaker");
+    const lancet = createPart("lancet");
+    lancet.slot = 1;
+    const fight = newFight(spec([], { parts: [lancet], spares: [spare] }), spec([]));
+    fight.startSwap("player", spare, null);
+    fight.step(rules.swapSeconds);
+    expect([spare.slot, lancet.slot]).toEqual([0, 1]);
+    expect(fight.player.weapons.map((w) => w.model.id)).toEqual(["punch", "breaker", "lancet"]);
   });
 });
 

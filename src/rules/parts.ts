@@ -586,6 +586,11 @@ export interface Part {
   patched: boolean;
   /** Where it was made, which decides its colors. */
   origin: Origin;
+  /**
+   * Which of the slots for its kind it is in, from 0, or null if it is not
+   * equipped.  Weapon slots 0 and 1 are the hands, and the rest are shoulders.
+   */
+  slot: number | null;
 }
 
 export type Origin = "survey" | "scrap" | "foundry" | "storm" | "port";
@@ -609,7 +614,31 @@ export function createPart(
     durability: Math.max(1, Math.round(findModel(modelId).durability * condition)),
     patched: false,
     origin,
+    slot: null,
   };
+}
+
+/** The first slot for a kind of part that none of these parts is in. */
+export function freeSlot(parts: Part[], kind: PartKind): number {
+  const taken = parts.filter((p) => modelOf(p).kind === kind).map((p) => p.slot);
+  let slot = 0;
+  while (taken.includes(slot)) {
+    slot += 1;
+  }
+  return slot;
+}
+
+/** Gives a slot to each of a robot's parts that does not have one yet. */
+export function assignSlots(parts: Part[]): Part[] {
+  for (const part of parts) {
+    part.slot ??= freeSlot(parts, modelOf(part).kind);
+  }
+  return parts;
+}
+
+/** Compares two parts of the same kind, to sort them by slot. */
+export function bySlot(a: Part, b: Part): number {
+  return (a.slot ?? 0) - (b.slot ?? 0);
 }
 
 export function findModel(id: string): PartModel {

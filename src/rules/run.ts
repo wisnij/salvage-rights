@@ -6,7 +6,10 @@ import { encounters } from "./encounters.ts";
 import { enemyDesigns, findEnemy, type EnemyDesign, type Habits } from "./enemies.ts";
 import type { Fight, FighterSpec, Random } from "./fight.ts";
 import {
+  assignSlots,
+  bySlot,
   createPart,
+  freeSlot,
   isWorking,
   modelOf,
   partModels,
@@ -118,7 +121,7 @@ export function startRun(random: Random, difficulty: DifficultyId = "normal"): R
     phase: "choose",
     si: baseSi,
     scrap: 12,
-    parts: [createPart("cell"), createPart("walker")],
+    parts: assignSlots([createPart("cell"), createPart("walker")]),
     spares: [],
     salvage: [],
     levels: { hull: 0, plating: 0, mount: 0, bay: 0, rack: 0 },
@@ -151,8 +154,9 @@ export function spareSlots(run: Run): number {
   return 2 + run.levels.rack;
 }
 
+/** The equipped parts of one kind, in the order of their slots. */
 export function partsOfKind(run: Run, kind: PartKind): Part[] {
-  return run.parts.filter((part) => modelOf(part).kind === kind);
+  return run.parts.filter((part) => modelOf(part).kind === kind).sort(bySlot);
 }
 
 export function powerSupply(parts: Part[]): number {
@@ -180,12 +184,7 @@ export function planEquip(
   replaced: Part | null,
 ): Part[] | string {
   const { kind } = modelOf(part);
-  // The new part takes the exact place of the old one, because the order of the
-  // weapons decides which mount each of them uses.
-  const parts =
-    replaced === null
-      ? [...run.parts, part]
-      : run.parts.map((p) => (p === replaced ? part : p));
+  const parts = [...run.parts.filter((p) => p !== replaced), part];
   if (parts.filter((p) => modelOf(p).kind === kind).length > slotsFor(run, kind)) {
     return "There is no free slot";
   }
@@ -196,7 +195,8 @@ export function planEquip(
 }
 
 /**
- * Equips a spare or salvaged part.  The part that it replaces takes its place.
+ * Equips a spare or salvaged part, in the slot of the part that it replaces or in
+ * the first free slot.  The part that it replaces takes its place in the list.
  * Returns a reason if this is not allowed.
  */
 export function equip(run: Run, part: Part, replaced: Part | null): string | null {
@@ -212,7 +212,14 @@ export function equip(run: Run, part: Part, replaced: Part | null): string | nul
   if (list === run.salvage) {
     run.stats.partsTaken += 1;
   }
-  list.splice(index, 1, ...(replaced === null ? [] : [replaced]));
+  if (replaced === null) {
+    part.slot = freeSlot(run.parts, modelOf(part).kind);
+    list.splice(index, 1);
+  } else {
+    part.slot = replaced.slot;
+    replaced.slot = null;
+    list.splice(index, 1, replaced);
+  }
   run.parts = plan;
   return null;
 }
@@ -232,6 +239,7 @@ export function stow(run: Run, part: Part): string | null {
     run.salvage = run.salvage.filter((p) => p !== part);
     run.stats.partsTaken += 1;
   }
+  part.slot = null;
   run.spares.push(part);
   return null;
 }
@@ -354,7 +362,7 @@ function createFightOption(
     type: "fight",
     enemy: design.id,
     si: Math.round(design.si * growth * findDifficulty(run.difficulty).enemySi),
-    parts: partIds.map((id) => createPart(id, 1, design.style)),
+    parts: assignSlots(partIds.map((id) => createPart(id, 1, design.style))),
     spares: (design.spares ?? []).map((id) => createPart(id, 1, design.style)),
   };
 }
@@ -472,6 +480,7 @@ export function finishFight(
   gainScrap(run, reward(run, design));
   run.salvage = [...fight.enemy.parts, ...fight.enemy.spares].filter(isWorking);
   for (const part of run.salvage) {
+    part.slot = null;
     part.durability = Math.max(1, Math.round(part.durability));
   }
   for (const part of [...run.parts, ...run.spares]) {
@@ -533,6 +542,14 @@ export function parseRun(text: string | null): Run | null {
       ),
     ];
     parts.forEach(modelOf); // Throws if a component no longer exists.
+    // Older runs have no slots, and used the order of the parts instead.
+    parts.forEach((part) => (part.slot ??= null));
+    assignSlots(run.parts);
+    for (const option of run.options) {
+      if (option.type === "fight") {
+        assignSlots(option.parts);
+      }
+    }
     areaAt(run.area);
     reserveUids(parts);
     return run;

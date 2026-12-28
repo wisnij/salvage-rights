@@ -124,6 +124,9 @@ change.
 - **Power:** the generator sets the total, and other components use some of it.
   The cap applies only when equipping, so losing the generator during a fight does
   not shut parts down.
+- **Slots:** each component stays in its own slot, such as one hand.  A change to
+  one slot does not move the components in the others.  A new component goes into
+  the slot of the one that it replaces, or into the first empty slot.
 - **Frame upgrades:** the player keeps one frame for the whole run, and improves
   it with scrap: more SI, armor, a third weapon mount, a second module bay, and
   another spare slot.

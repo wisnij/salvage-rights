@@ -150,11 +150,13 @@ export class Workshop {
     sections.push(h("h3", {}, "Equipped"));
     for (const kind of kinds) {
       const parts = partsOfKind(run, kind);
-      sections.push(...parts.map((part) => this.partRow(part, "equipped")));
-      const empty = slotsFor(run, kind) - parts.length;
-      if (empty > 0) {
-        const count = empty > 1 ? ` × ${empty}` : "";
-        sections.push(h("div", { class: "empty" }, `Empty ${kindNames[kind].toLowerCase()} slot${count}`));
+      for (let slot = 0; slot < slotsFor(run, kind); slot++) {
+        const part = parts.find((p) => p.slot === slot);
+        sections.push(
+          part === undefined
+            ? h("div", { class: "empty" }, `Empty ${kindNames[kind].toLowerCase()} slot`)
+            : this.partRow(part, "equipped"),
+        );
       }
     }
     sections.push(
