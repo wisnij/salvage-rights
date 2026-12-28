@@ -24,7 +24,6 @@ and upgrades by taking parts from defeated enemies.
   weapon from an enemy.  The punch is built in, so it cannot be disabled.
 - **Power:** hard cap on what can be equipped at the same time.
 - **Heat:** builds up during combat, with increasing penalties as it rises.
-
 - **First enemy:** weak, with two or three salvageable components, so that one
   mistake does not leave a new player with nothing.
 
@@ -66,8 +65,9 @@ sooner.
 - **Scrap:** a minor resource that is spent on repairs.
 - **Patching:** when one of the player's components reaches zero durability, it
   is disabled, not destroyed.  It can be repaired once, and is then marked as
-  "patched".  Patching restores half of its maximum durability.  If a patched component reaches zero durability again, it is
-  destroyed.  This pushes the player to replace worn parts with salvaged ones.
+  "patched".  Patching restores half of its maximum durability.  If a patched
+  component reaches zero durability again, it is destroyed.  This pushes the
+  player to replace worn parts with salvaged ones.
 - **No partial repairs:** a component that is damaged but not disabled cannot be
   repaired.
 - **Timing:** patching and SI repairs can only be done outside combat.
