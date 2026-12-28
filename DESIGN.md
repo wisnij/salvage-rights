@@ -103,6 +103,34 @@ sooner.
   uncharged.
 - **Enemies:** do not have spares and cannot swap components.
 
+## Open questions
+
+### Salvage and equipment
+
+- How many components can the player take after a win?  Proposal: as many as they
+  can equip or carry as spares.  The rest are broken down for scrap.
+- How does the player get a new frame?  An enemy is defeated when its frame fails,
+  so its frame cannot be salvaged intact.  Proposal: the player can rebuild a
+  defeated enemy's frame for a large amount of scrap.
+- How does the power cap work?  Proposal: each component except the generator
+  uses power, and the generator sets the total.  The cap applies only when
+  equipping, so losing the generator during a fight does not shut parts down.
+- What makes one component better than another of the same type?  Proposal: a few
+  models of each type with clear trade-offs, not only higher numbers.
+
+### Resources and progress
+
+- What are fuel and ammunition for?  Proposal: leave them out of the MVP, so that
+  scrap is the only resource.
+- Does anything carry over between runs?  Proposal: nothing in the MVP.
+
+### Battle mechanics (on hold)
+
+- How do we show the effect of a shot's heat without making the player do
+  arithmetic?  Proposal: replace the number with a preview on the heat bar, which
+  shows where the selected weapon would take it.  Weapons that would cross a
+  penalty mark change colour.
+
 ## Future ideas
 
 - **Other choices between fights:** sometimes offer an option that is not a normal
