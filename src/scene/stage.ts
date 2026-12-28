@@ -382,7 +382,7 @@ export class Stage {
       this.camera.position.y += (Math.random() - 0.5) * shake * 0.7;
     }
 
-    // Fit the subject into the free region, and move its centre there.
+    // Fit the subject into the free region, and move its center there.
     const { width, height } = this.size;
     const free = Math.max(80, this.region.bottom - this.region.top);
     const freeWidth = Math.max(80, this.region.right - this.region.left);

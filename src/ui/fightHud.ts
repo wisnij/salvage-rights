@@ -312,7 +312,7 @@ export class FightHud {
       selected === null ? null : player.heat + shotHeat(player, selected),
     );
     const armor = armorOf(enemy);
-    setText(this.armor, armor > 0 ? `Armour ${armor}` : "");
+    setText(this.armor, armor > 0 ? `Armor ${armor}` : "");
     for (const target of this.targets) {
       target.update(enemy, selected !== null);
     }
@@ -390,7 +390,7 @@ export class FightHud {
         }
         if (damage > 0) {
           const kind = event.critical ? "critical" : event.blocked ? "blocked" : side;
-          const note = event.critical ? "!" : event.blocked ? " armour" : "";
+          const note = event.critical ? "!" : event.blocked ? " armor" : "";
           this.float(at, `${Math.max(1, Math.round(damage))}${note}`, kind);
         }
         if (side === "player" && damage > 8) {

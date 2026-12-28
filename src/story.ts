@@ -82,7 +82,7 @@ const tickets: string[][] = [
   ],
   [
     "Departure lounge: open.  Coffee: fresh.",
-    "Ship: fuelled.  It has been fuelled every morning for 61 years.",
+    "Ship: fueled.  It has been fueled every morning for 61 years.",
     "Pilot: pending.",
   ],
   [
@@ -135,7 +135,7 @@ export const finale = {
       label: "Close the hatch and go alone",
       ending: [
         "You close the hatch.  Nobody stops you.  On the runway, the robots go back to work.",
-        "At eighty kilometres, the sky fills with small red lights.  You count three hundred and twelve, and then you stop counting.",
+        "At eighty kilometers, the sky fills with small red lights.  You count three hundred and twelve, and then you stop counting.",
         "The console prints a single sheet of paper.",
         "TICKET 88,230.  Visitor has departed without clearance.  Priority: highest.  Note: left.",
         "You go left.",
@@ -146,6 +146,6 @@ export const finale = {
 
 export const defeats = [
   "Your machine kneels in the dust, and its lights go out.  After a while, something small arrives and begins to sort your bolts by size.",
-  "The last thing on your display is a ticket.  Visitor: lost.  Mould: retained.  Begin again.",
+  "The last thing on your display is a ticket.  Visitor: lost.  Mold: retained.  Begin again.",
   "Somebody carries what is left of you back to the Scrapfields, and buries it up to the shoulders, where the next one will find it.",
 ];

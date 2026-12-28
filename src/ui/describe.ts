@@ -37,7 +37,7 @@ export function facts(model: PartModel): string[] {
       return [
         `Dodges ${percent(model.dodge)}`,
         `Evades for ${model.evadeSeconds} s, every ${model.evadeCooldown} s`,
-        ...(model.armor > 0 ? [`Armour +${model.armor}`] : []),
+        ...(model.armor > 0 ? [`Armor +${model.armor}`] : []),
         ...power,
       ];
     case "sensors":
@@ -49,7 +49,7 @@ export function facts(model: PartModel): string[] {
       ];
     case "module":
       return [
-        ...(model.armor !== undefined ? [`Armour +${model.armor}`] : []),
+        ...(model.armor !== undefined ? [`Armor +${model.armor}`] : []),
         ...(model.shield !== undefined ? [`Shield ${model.shield}`] : []),
         ...(model.repairPerSecond !== undefined ? [`Repairs ${model.repairPerSecond} SI per s`] : []),
         ...(model.thermalTaken !== undefined ? [`Thermal −${percent(1 - model.thermalTaken)}`] : []),

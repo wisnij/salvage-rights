@@ -118,7 +118,7 @@ describe("weapons", () => {
 });
 
 describe("damage types", () => {
-  it("armour stops small hits better than heavy ones", () => {
+  it("armor stops small hits better than heavy ones", () => {
     const armored = () => spec([], { armor: 2 });
     const small = newFight(spec(["rattler"]), armored());
     shoot(small, "player", "rattler", "frame");

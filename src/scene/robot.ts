@@ -266,11 +266,11 @@ export class RobotModel {
 
   die(): void {
     this.dead = true;
-    const centre = this.targetPosition("frame");
-    this.effects.explosion(centre, 1.2);
+    const center = this.targetPosition("frame");
+    this.effects.explosion(center, 1.2);
     for (let i = 0; i < 5; i++) {
       this.effects.after(0.15 + i * 0.17, () => {
-        const near = centre
+        const near = center
           .clone()
           .add(new THREE.Vector3((Math.random() - 0.5) * 1.6, (Math.random() - 0.5) * 1.6, 0.4));
         this.effects.explosion(near, 0.6 + i * 0.14);
@@ -278,8 +278,8 @@ export class RobotModel {
       });
     }
     this.effects.after(1.05, () => {
-      this.effects.explosion(centre, 2.4, 0xffc070);
-      this.effects.chunks(centre, 16, 0.24);
+      this.effects.explosion(center, 2.4, 0xffc070);
+      this.effects.chunks(center, 16, 0.24);
       for (const visual of this.visuals) {
         if (visual.group.parent !== null && visual.kind !== "legs") {
           this.effects.throwObject(visual.group, 5, true);

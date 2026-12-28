@@ -332,7 +332,7 @@ const sensorShapes: Record<string, () => PartShape> = {
   },
 };
 
-/** Modules sit on the torso, which is centred at the origin. */
+/** Modules sit on the torso, which is centered at the origin. */
 const moduleShapes: Record<string, () => PartShape> = {
   plates: () => {
     const b = new Builder().box("body", [0.8, 0.5, 0.1], [0, 0.18, 0.56], [-0.12, 0, 0]);
@@ -404,7 +404,7 @@ export function hasShape(modelId: string): boolean {
   return modelId in allShapes;
 }
 
-/** The torso, centred at the origin.  Each maker has its own style. */
+/** The torso, centered at the origin.  Each maker has its own style. */
 export function torsoShape(style: string): Builder {
   const b = new Builder();
   const seam = (slot: Slot, y: number) =>

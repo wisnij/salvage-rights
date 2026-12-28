@@ -6,7 +6,7 @@ import type { Origin } from "./parts.ts";
 export interface Area {
   id: "scrapfields" | "foundry" | "stormworks" | "port";
   name: string;
-  /** The colours of parts made here. */
+  /** The colors of parts made here. */
   origin: Origin;
   /** What is special about fighting here, or null. */
   rule: string | null;

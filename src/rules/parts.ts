@@ -1,4 +1,4 @@
-// The catalogue of components.
+// The catalog of components.
 
 export type DamageType = "kinetic" | "thermal" | "blast" | "shock";
 
@@ -111,7 +111,7 @@ const weapons: Omit<WeaponModel, "kind">[] = [
     partDamage: 3,
     shots: 3,
     aimSeconds: 1.2,
-    blurb: "Fast, cool bursts.  Armour stops most of it.",
+    blurb: "Fast, cool bursts.  Armor stops most of it.",
   },
   {
     id: "longhammer",
@@ -127,7 +127,7 @@ const weapons: Omit<WeaponModel, "kind">[] = [
     partDamage: 14,
     shots: 1,
     aimSeconds: 2.2,
-    blurb: "One heavy shell.  Best against the frame, and armour barely slows it.",
+    blurb: "One heavy shell.  Best against the frame, and armor barely slows it.",
   },
   {
     id: "needle",
@@ -145,7 +145,7 @@ const weapons: Omit<WeaponModel, "kind">[] = [
     aimSeconds: 2.4,
     ignoresArmor: true,
     precise: true,
-    blurb: "Ignores armour and removes components.  Slow and fragile.",
+    blurb: "Ignores armor and removes components.  Slow and fragile.",
   },
   {
     id: "breaker",
@@ -413,7 +413,7 @@ const legs: Omit<LegsModel, "kind">[] = [
     evadeSeconds: 0.8,
     evadeCooldown: 10,
     armor: 1,
-    blurb: "Hardly dodges, but adds armour and shrugs off damage.",
+    blurb: "Hardly dodges, but adds armor and shrugs off damage.",
   },
   {
     id: "skirt",
@@ -475,7 +475,7 @@ const modules: Omit<ModuleModel, "kind">[] = [
     power: 1,
     scrap: 12,
     armor: 2,
-    blurb: "Armour.  Reduces the damage of every hit.",
+    blurb: "Armor.  Reduces the damage of every hit.",
   },
   {
     id: "mirror",
@@ -583,7 +583,7 @@ export interface Part {
   model: string;
   durability: number;
   patched: boolean;
-  /** Where it was made, which decides its colours. */
+  /** Where it was made, which decides its colors. */
   origin: Origin;
 }
 

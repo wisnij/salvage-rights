@@ -34,8 +34,8 @@ export const upgrades: readonly Upgrade[] = [
   },
   {
     id: "plating",
-    name: "Welded armour",
-    effect: "+1 armour, which reduces every hit",
+    name: "Welded armor",
+    effect: "+1 armor, which reduces every hit",
     costs: [45, 90],
   },
   {

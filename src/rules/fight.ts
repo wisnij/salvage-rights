@@ -135,7 +135,7 @@ export type FightEvent =
       shieldDamage: number;
       strayed: boolean;
       critical: boolean;
-      /** Armour stopped at least half of the damage. */
+      /** Armor stopped at least half of the damage. */
       blocked: boolean;
     }
   | {

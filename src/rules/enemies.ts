@@ -187,7 +187,7 @@ export const enemyDesigns: EnemyDesign[] = [
     style: "foundry",
     size: 1.2,
     description: "The Foundry tests new hammers on it.  It has outlasted all of them.",
-    hint: "Thick armour.  Small hits bounce off, so hit hard or break its plates.",
+    hint: "Thick armor.  Small hits bounce off, so hit hard or break its plates.",
     habits: { ...hotHeaded, frameFocus: 0.7 },
   },
   {
@@ -217,7 +217,7 @@ export const enemyDesigns: EnemyDesign[] = [
     style: "foundry",
     size: 0.95,
     description: "Four hundred rivets a minute, for a hull that was never finished.",
-    hint: "Fast attacks that armour stops well.  Its capacitor drives the pace.",
+    hint: "Fast attacks that armor stops well.  Its capacitor drives the pace.",
     habits: { ...hotHeaded, frameFocus: 0.4 },
   },
   {
@@ -247,7 +247,7 @@ export const enemyDesigns: EnemyDesign[] = [
     style: "foundry",
     size: 1.55,
     description:
-      "The Foundry pours one machine at a time.  This one never left the mould.",
+      "The Foundry pours one machine at a time.  This one never left the mold.",
     hint: "Its shots are slow and enormous.  Save your evasion for them.",
     habits: { ...hotHeaded, aimFactor: 1.1 },
   },
@@ -355,7 +355,7 @@ export const enemyDesigns: EnemyDesign[] = [
     style: "port",
     size: 1.25,
     description: "It has loaded the same empty container eleven thousand times.",
-    hint: "Armoured and steady.  Evade the cannon and wear it down.",
+    hint: "Armored and steady.  Evade the cannon and wear it down.",
     habits: exact,
   },
   {
@@ -369,7 +369,7 @@ export const enemyDesigns: EnemyDesign[] = [
     style: "port",
     size: 1.1,
     description: "Do you have anything to declare?",
-    hint: "The railgun ignores armour.  Interrupt it.  Heat weapons do little.",
+    hint: "The railgun ignores armor.  Interrupt it.  Heat weapons do little.",
     habits: exact,
   },
   {

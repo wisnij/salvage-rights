@@ -57,7 +57,7 @@ The player always has a punch, which cannot be disabled.  Enemies have one too.
 - **Evade:** for a moment, every shot misses the robot.  It adds heat and needs
   working legs.  Good timing against a big shot is worth a lot.
 - **Interrupt:** hitting a weapon knocks back its charge.  If the weapon was
-  aiming, the shot is cancelled.
+  aiming, the shot is canceled.
 - **Vent:** quickly removes heat, but weapons do not charge while venting.
 - **Swap:** replace a component with a spare during a fight.  The slot is offline
   until the swap finishes, and a new weapon arrives uncharged.
@@ -69,18 +69,18 @@ At maximum heat, the robot shuts down until it cools, and takes extra damage.
 
 A weapon can always be fired, even if that causes a shutdown.  The heat bar
 previews where the selected weapon would take it, and weapons that would cross a
-limit change colour.
+limit change color.
 
-### Damage types and defences
+### Damage types and defenses
 
 | Type | Strength | Weakness |
 |---|---|---|
-| Kinetic | Reliable, low heat | Small hits are absorbed by armour |
+| Kinetic | Reliable, low heat | Small hits are absorbed by armor |
 | Thermal | Heats the target | Halved by reflective coating |
 | Blast | Splashes onto other components | Damages parts worth salvaging |
 | Shock | Drains weapon charge, strong against shields | Low damage |
 
-- **Armour** removes a fixed amount from every hit, so heavy hits work best.
+- **Armor** removes a fixed amount from every hit, so heavy hits work best.
 - **Shields** absorb damage and recharge when they are not hit for a while.
 
 ## The run
@@ -95,7 +95,7 @@ starts that stop again.
 | Area | Setting | Enemies | Local rule |
 |---|---|---|---|
 | The Scrapfields | Desert of wrecks | Light scavengers | None |
-| The Foundry | Molten metal and smoke | Armoured, use heat | Everyone cools more slowly |
+| The Foundry | Molten metal and smoke | Armored, use heat | Everyone cools more slowly |
 | The Stormworks | Flooded power station | Fast, shielded, use shock | Lightning strikes the hotter robot |
 | The Port | Clean, bright, and orderly | Precise, mixed weapons | Enemy components slowly repair |
 
@@ -122,7 +122,7 @@ change.
   The cap applies only when equipping, so losing the generator during a fight does
   not shut parts down.
 - **Frame upgrades:** the player keeps one frame for the whole run, and improves
-  it with scrap: more SI, armour, a third weapon mount, a second module bay, and
+  it with scrap: more SI, armor, a third weapon mount, a second module bay, and
   another spare slot.
 - **Trade-offs:** components of the same type differ in character, not only in
   strength.
@@ -146,7 +146,7 @@ get past the pickets.  The parts the player finds were left for them.
 ## Future ideas
 
 - **Weight:** a third equipment limit, with increasing penalties to dodging and
-  speed as the robot gets heavier.  Spares count towards the weight.
+  speed as the robot gets heavier.  Spares count toward the weight.
 - **Partial repairs:** let the player repair components that are damaged but not
   disabled.
 - **App store release:** wrap the web app for Android and iOS.

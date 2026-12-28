@@ -115,10 +115,10 @@ export const encounters: Encounter[] = [
     ],
   },
   {
-    id: "mould",
+    id: "mold",
     area: 1,
-    title: "The empty mould",
-    text: "A casting mould stands open on the line, still warm.  You step up to it.  It is exactly your size, down to the dent in your left shoulder.",
+    title: "The empty mold",
+    text: "A casting mold stands open on the line, still warm.  You step up to it.  It is exactly your size, down to the dent in your left shoulder.",
     choices: [
       {
         label: "Stand in it",
@@ -136,7 +136,7 @@ export const encounters: Encounter[] = [
         apply(run) {
           gainScrap(run, 26);
           return {
-            text: "Good steel.  Behind the mould is a rack with forty more, each a little different.  Yours is the newest.",
+            text: "Good steel.  Behind the mold is a rack with forty more, each a little different.  Yours is the newest.",
           };
         },
       },
@@ -208,7 +208,7 @@ export const encounters: Encounter[] = [
         apply(run) {
           heal(run, 30);
           return {
-            text: "One dot is marked with a time and a ship's name.  The ship is yours.  The time is when you were hit.  The dots are labelled PICKETS, and beside them: NOT MINE.",
+            text: "One dot is marked with a time and a ship's name.  The ship is yours.  The time is when you were hit.  The dots are labeled PICKETS, and beside them: NOT MINE.",
           };
         },
       },
