@@ -17,18 +17,21 @@ and upgrades by taking parts from defeated enemies.
   if they are still intact at the end of the fight.
 - **Minor components and resources:** drop randomly (e.g. fuel, basic
   ammunition, scrap).
+- **Starting weapon:** the player starts with only a punch, and takes their first
+  weapon from an enemy.  The punch is built in, so it cannot be disabled.
 - **Power:** hard cap on what can be equipped at the same time.
 - **Heat:** builds up during combat, with increasing penalties as it rises.
 
 ### Damage
 
 Structural integrity (SI) is the robot's overall health.  A robot is defeated
-when its SI reaches zero.  The same rules apply to the player and to enemies.
+when its SI reaches zero.  Each component has its own durability.  The same
+damage rules apply to the player and to enemies.
 
 - **Frame hits:** deal heavy SI damage, but do not harm major components.
 - **Component hits:** damage the component, and also deal a small amount of SI
   damage.
-- **Component loss:** a component with no health left stops working and can no
+- **Component loss:** a component with zero durability stops working and can no
   longer be targeted.  Losing any component has a real effect.  For example,
   losing a radiator speeds up heat buildup, and losing a generator slows weapon
   charging.
@@ -44,21 +47,26 @@ sooner.
 
 - **Lasting damage:** the player's SI and component damage carry over between
   fights.
-- **Disabled components:** the player's components are disabled at zero health,
-  not destroyed, and can be repaired.
 - **Scrap:** a minor resource that is spent on repairs.
-- **Diminishing returns:** each repair to the same component is less effective
-  than the last, until it cannot be repaired at all.  This pushes the player to
-  replace worn parts with salvaged ones.  SI repairs do not have diminishing
-  returns.
+- **Patching:** when one of the player's components reaches zero durability, it
+  is disabled, not destroyed.  It can be repaired, but is then marked as
+  "patched".  If a patched component reaches zero durability again, it is
+  destroyed.  This pushes the player to replace worn parts with salvaged ones.
+- **Timing:** patching can only be done outside combat.
+- **SI repairs:** there is no limit on how many times SI can be repaired.
 
 ### Salvage and spares
 
 - **Salvaged condition:** salvaged components keep the damage they took in the
   fight.
-- **Spares:** the player can carry a limited number of spare components.
-- **Swapping during a fight (tentative):** the player can swap in a spare during
-  a fight, but it takes time, so it is a risk.
+- **No guaranteed salvage:** if no enemy components survive the fight, the player
+  gets no replacement parts from it.
+- **Spares:** the player has two spare slots, and each can hold any component.
+  Two is a starting value to adjust in playtesting.
+- **Swapping during a fight:** the player can swap in a spare, but it takes time.
+  The slot is offline until the swap finishes, and a new weapon arrives
+  uncharged.
+- **Enemies:** do not have spares and cannot swap components.
 
 ## Assumptions to confirm
 
@@ -68,16 +76,15 @@ sooner.
 
 ## Open questions
 
-- How do diminishing repairs work?  Proposal: each repair permanently lowers the
-  component's maximum health.
-- How do we stop a damaged robot from falling further and further behind?
-  Proposals: every fight offers at least one usable replacement part, and the
-  player has a basic built-in weapon that cannot be disabled.
-- How many spares can the player carry?
-- What is the cost of swapping during a fight, besides time?
+- Does repairing a component that is damaged, but not at zero durability, also
+  mark it as patched?
+- Can SI be repaired during combat?
 
 ## Future ideas
 
 - **Weight:** a third equipment limit, with increasing penalties to dodging and
-  speed as the robot gets heavier.  The frame could set this limit.
+  speed as the robot gets heavier.  The frame could set this limit.  Spares count
+  towards the weight.
+- **Boss swaps:** a boss could be an exception to the rule that enemies cannot
+  swap components.
 - **App store release:** wrap the web app for Android and iOS.
