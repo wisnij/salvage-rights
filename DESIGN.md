@@ -1,4 +1,4 @@
-# Salvage Rights (working title)
+# Salvage Rights
 
 A mobile-friendly game where the player pilots a salvaged robot across a hostile
 planet, battles other robots, and rebuilds with parts taken from the ones they

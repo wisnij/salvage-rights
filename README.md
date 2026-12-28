@@ -1,8 +1,10 @@
-# Salvage Rights (working title)
+# Salvage Rights
 
 A mobile-friendly robot combat game.  Defeat hostile machines, take their parts,
 and walk your robot across a planet to the last spaceport.  See
 [DESIGN.md](DESIGN.md) for the design, which includes story spoilers.
+
+**Play it at <https://wisnij.github.io/salvage-rights/>.**
 
 ## Development
 
@@ -17,6 +19,9 @@ Requires Node.js 22.18 or later.
   levels, to check the balance.  Add `-- 500 expert` to choose the number of runs
   and the skill.
 - `npm run build`: build the site into `dist/`.
+
+Every push to `master` runs the checks and tests, and then deploys the game to
+GitHub Pages.
 
 ## Code
 
