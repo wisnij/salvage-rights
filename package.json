@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "simulate": "node scripts/simulate.ts",
+    "header": "node scripts/header/render.mjs",
     "check": "tsc -p ."
   },
   "devDependencies": {

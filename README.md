@@ -1,8 +1,12 @@
 # Salvage Rights
 
+![Two robots shooting at each other in a desert full of wrecks](docs/header.jpg)
+
 A mobile-friendly robot combat game.  Defeat hostile machines, take their parts,
 and walk your robot across a planet to the last spaceport.  See
 [DESIGN.md](DESIGN.md) for the design, which includes story spoilers.
+
+Lovingly vibe-coded with Claude.
 
 **Play it at <https://wisnij.github.io/salvage-rights/>.**
 
@@ -18,6 +22,9 @@ Requires Node.js 22.18 or later.
 - `npm run simulate`: play many runs with simulated players of three skill
   levels, to check the balance.  Add `-- 500 expert hard` to choose the number of
   runs, the skill, and the difficulty.
+- `npm run header`: render the image at the top of this file again, for example
+  after a change to the graphics.  This needs Chrome or Chromium.  If it is not
+  found, set `CHROME` to its path.
 - `npm run build`: build the site into `dist/`.
 
 Every push to `master` runs the checks and tests, and then deploys the game to
