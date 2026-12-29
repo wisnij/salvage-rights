@@ -174,10 +174,11 @@ a:focus-visible {
   background: none;
 }
 
-a.quiet {
+a.secondary {
   display: grid;
   place-items: center;
   color: inherit;
+  text-decoration: none;
 }
 
 .small {

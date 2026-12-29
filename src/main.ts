@@ -34,12 +34,12 @@ import { ChooseScreen } from "./ui/chooseScreen.ts";
 import { h } from "./ui/dom.ts";
 import { FightHud } from "./ui/fightHud.ts";
 import {
+  aboutDialog,
   dialog,
   difficultyScreen,
   encounterScreen,
   endScreen,
   finaleScreen,
-  sourceLink,
   storyScreen,
   titleScreen,
 } from "./ui/screens.ts";
@@ -192,6 +192,7 @@ class Game {
         onContinue: () => this.resumeRun(),
         onNew: () => this.showDifficulties(),
         onSound: () => this.sound.toggle(),
+        onAbout: () => this.showOverlay(aboutDialog(() => this.closeOverlay())),
       }),
     );
   }
@@ -353,9 +354,18 @@ class Game {
             },
             "Back to title",
           ),
-          sourceLink(),
+          this.aboutButton(() => this.showMenu()),
         ],
       ),
+    );
+  }
+
+  /** Opens the About dialog in place of another dialog, which `onClose` shows again. */
+  private aboutButton(onClose: () => void): HTMLButtonElement {
+    return h(
+      "button",
+      { class: "secondary", onclick: () => this.showOverlay(aboutDialog(onClose)) },
+      "About",
     );
   }
 
@@ -527,6 +537,10 @@ class Game {
       return;
     }
     battle.paused = true;
+    this.showPaused();
+  }
+
+  private showPaused(): void {
     this.showOverlay(
       dialog("Paused", [], [
         h("button", { class: "primary", onclick: () => this.resumeFight() }, "Resume"),
@@ -543,7 +557,7 @@ class Game {
           },
           "Leave the fight",
         ),
-        sourceLink(),
+        this.aboutButton(() => this.showPaused()),
       ]),
     );
   }

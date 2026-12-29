@@ -5,18 +5,10 @@ import { difficulties, findDifficulty, type DifficultyId } from "../rules/diffic
 import { findEncounter, type Choice } from "../rules/encounters.ts";
 import type { Run } from "../rules/run.ts";
 import { finale, title } from "../story.ts";
+import { releaseDate, version } from "../version.ts";
 import { h } from "./dom.ts";
 
 const repository = "https://github.com/wisnij/salvage-rights";
-
-/** A link to the source code.  It opens a new tab, so that the game stays open. */
-export function sourceLink(): HTMLAnchorElement {
-  const link = h("a", { class: "quiet" }, "View on GitHub");
-  link.href = repository;
-  link.target = "_blank";
-  link.rel = "noopener";
-  return link;
-}
 
 export function titleScreen(options: {
   canContinue: boolean;
@@ -24,6 +16,7 @@ export function titleScreen(options: {
   onContinue: () => void;
   onNew: () => void;
   onSound: () => boolean;
+  onAbout: () => void;
 }): HTMLElement {
   const sound = h(
     "button",
@@ -47,7 +40,7 @@ export function titleScreen(options: {
       { class: options.canContinue ? "secondary" : "primary", onclick: options.onNew },
       options.canContinue ? "Start again" : "Start walking",
     ),
-    h("div", { class: "title-links" }, sound, sourceLink()),
+    h("div", { class: "title-links" }, sound, h("button", { class: "quiet", onclick: options.onAbout }, "About")),
   );
 }
 
@@ -202,4 +195,18 @@ export function dialog(heading: string, body: (Node | string)[], buttons: HTMLEl
   root.setAttribute("aria-modal", "true");
   root.setAttribute("aria-label", heading);
   return root;
+}
+
+/** Shows which version of the game this is, and where it comes from. */
+export function aboutDialog(onClose: () => void): HTMLElement {
+  // It opens a new tab, so that the game stays open.
+  const source = h("a", { class: "secondary" }, "Source code on GitHub");
+  source.href = repository;
+  source.target = "_blank";
+  source.rel = "noopener";
+  return dialog(
+    title,
+    [`v${version}, released ${releaseDate}`],
+    [source, h("button", { class: "primary", onclick: onClose }, "Close")],
+  );
 }

@@ -39,6 +39,8 @@ GitHub Pages.
 - `src/ui/`: the screens and the controls during a fight.
 - `src/story.ts`: the story text.
 - `src/audio.ts`: the synthesized sounds.
+- `src/version.ts`: the version number and its release date.  See
+  [CLAUDE.md](CLAUDE.md) for when to change them.
 - `src/main.ts`: connects everything.
 
 In a fight, a keyboard also works: 1 to 9 attack a target, E evades, V vents, and
