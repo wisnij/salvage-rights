@@ -29,6 +29,7 @@ async function readBody(request) {
 async function openBrowser(url, profile) {
   const options = [
     "--headless=new",
+    "--mute-audio",
     // Draw without a graphics card, so that every computer gives the same image.
     "--use-angle=swiftshader",
     "--enable-unsafe-swiftshader",
