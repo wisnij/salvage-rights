@@ -5,6 +5,7 @@ import type { Area } from "../rules/areas.ts";
 import { Builder, createMaterials, disposeTree, palettes, type Palette } from "./build.ts";
 import type { Effects } from "./effects.ts";
 import { partShape, torsoShape } from "./partModels.ts";
+import { weatherGround } from "./surface.ts";
 
 interface Look {
   skyTop: number;
@@ -97,6 +98,8 @@ export class Environment {
   private readonly sun: THREE.DirectionalLight;
   private readonly sunStrength: number;
   private readonly fill: THREE.HemisphereLight;
+  private readonly sky: THREE.Mesh;
+  private reflections: THREE.WebGLRenderTarget | null = null;
   private readonly effects: Effects;
   private readonly random: () => number;
   private time = 0;
@@ -123,7 +126,8 @@ export class Environment {
     // A soft light from behind the camera, so that nothing important is black.
     const front = new THREE.DirectionalLight(look.fill, look.fillStrength * 0.75);
     front.position.set(3, 5, 12);
-    this.root.add(this.sun, this.fill, front, this.createSky(look), this.createGround(look));
+    this.sky = this.createSky(look);
+    this.root.add(this.sun, this.fill, front, this.sky, this.createGround(look));
 
     switch (area) {
       case "scrapfields":
@@ -156,6 +160,25 @@ export class Environment {
   dispose(): void {
     disposeTree(this.root);
     this.sun.shadow.map?.dispose();
+    this.reflections?.dispose();
+  }
+
+  /** What shiny surfaces reflect here: the sky, and the color of the ground. */
+  createReflections(renderer: THREE.WebGLRenderer): THREE.Texture {
+    const surroundings = new THREE.Scene();
+    const floor = new THREE.Mesh(
+      new THREE.CircleGeometry(100, 24),
+      new THREE.MeshBasicMaterial({ color: this.fill.groundColor.clone().multiplyScalar(0.5) }),
+    );
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.y = -2;
+    surroundings.add(this.sky.clone(), floor);
+    const generator = new THREE.PMREMGenerator(renderer);
+    this.reflections?.dispose();
+    this.reflections = generator.fromScene(surroundings, 0.02, 0.1, 300);
+    generator.dispose();
+    disposeTree(floor);
+    return this.reflections.texture;
   }
 
   private between(low: number, high: number): number {
@@ -224,12 +247,13 @@ void main() {
     geometry.computeVertexNormals();
     const ground = new THREE.Mesh(
       geometry,
-      new THREE.MeshStandardMaterial({
-        vertexColors: true,
-        roughness: look.groundRoughness,
-        metalness: flat && look.groundRoughness < 0.5 ? 0.35 : 0,
-        flatShading: !flat,
-      }),
+      weatherGround(
+        new THREE.MeshStandardMaterial({
+          vertexColors: true,
+          roughness: look.groundRoughness,
+          metalness: flat && look.groundRoughness < 0.5 ? 0.35 : 0,
+        }),
+      ),
     );
     ground.receiveShadow = true;
     return ground;
@@ -298,7 +322,7 @@ void main() {
         const turn: [number, number, number] = [this.random() * 3, this.random() * 3, this.random() * 3];
         const slot = (["body", "metal", "body", "accent"] as const)[j % 4]!;
         if (j % 3 === 0) {
-          heaps.post(slot, this.between(0.2, 0.6), this.between(1, 3), at, undefined, 8, turn);
+          heaps.post(slot, this.between(0.2, 0.6), this.between(1, 3), at, undefined, turn);
         } else {
           heaps.box(slot, [this.between(0.5, 2.2), this.between(0.2, 1), this.between(0.5, 1.8)], at, turn);
         }
@@ -308,11 +332,11 @@ void main() {
 
     // The player's ship, broken in half at the end of a long scar
     const ship = new Builder()
-      .post("body", 2.1, 9, [0, 0, 0], 2.1, 12, [0, 0, 1.32])
-      .post("metal", 2.15, 0.5, [-2, -0.5, 0], 2.15, 12, [0, 0, 1.32])
-      .post("accent", 2.13, 0.5, [1.6, 0.4, 0], 2.13, 12, [0, 0, 1.32])
+      .post("body", 2.1, 9, [0, 0, 0], 2.1, [0, 0, 1.32])
+      .post("metal", 2.15, 0.5, [-2, -0.5, 0], 2.15, [0, 0, 1.32])
+      .post("accent", 2.13, 0.5, [1.6, 0.4, 0], 2.13, [0, 0, 1.32])
       .box("body", [3, 0.25, 5.4], [-2.6, 0.2, 0], [0, 0.4, 0.25])
-      .post("metal", 1, 1.4, [-5, -1.2, 0], 1.5, 10, [0, 0, 1.32]);
+      .post("metal", 1, 1.4, [-5, -1.2, 0], 1.5, [0, 0, 1.32]);
     const wreck = this.place(ship, palettes.survey);
     wreck.position.set(-11, 1.4, -22);
     wreck.rotation.y = 0.6;
@@ -355,7 +379,7 @@ void main() {
       const z = -44 + this.between(-9, 7);
       const height = this.between(12, 27);
       works
-        .post("body", 2.2, height, [x, height / 2, z], 1.4, 12)
+        .post("body", 2.2, height, [x, height / 2, z], 1.4)
         .ring("accent", 1.75, 0.22, [x, height * 0.72, z], [Math.PI / 2, 0, 0])
         .ring("glow", 1.4, 0.16, [x, height, z], [Math.PI / 2, 0, 0])
         .box("metal", [8, this.between(4, 8), 6], [x + 4, 2.5, z + 5]);
@@ -372,8 +396,8 @@ void main() {
     this.place(works, palette);
     const ladle = this.place(
       new Builder()
-        .post("metal", 1.5, 2.4, [0, -3.4, 0], 2.1, 12)
-        .post("glow", 1.8, 0.1, [0, -2.2, 0], 1.8, 12)
+        .post("metal", 1.5, 2.4, [0, -3.4, 0], 2.1)
+        .post("glow", 1.8, 0.1, [0, -2.2, 0])
         .post("metal", 0.08, 3, [-1.6, -1.2, 0])
         .post("metal", 0.08, 3, [1.6, -1.2, 0]),
       palette,
@@ -413,9 +437,9 @@ void main() {
     for (let i = 0; i < 11; i++) {
       const [x, z] = this.around(12, 40, 2.8);
       const height = this.between(4, 11);
-      works.post("metal", 0.5, height, [x, height / 2, z], 0.3, 8);
+      works.post("metal", 0.5, height, [x, height / 2, z], 0.3);
       for (let j = 0; j < 5; j++) {
-        works.post("body", 0.95, 0.22, [x, height * (0.35 + j * 0.13), z], 0.7, 10);
+        works.post("body", 0.95, 0.22, [x, height * (0.35 + j * 0.13), z], 0.7);
       }
       works.ball("glow", 0.4, [x, height + 0.3, z]);
     }
@@ -435,8 +459,8 @@ void main() {
     // A flooded turbine hall
     works
       .box("body", [26, 9, 9], [9, 3, -56])
-      .post("body", 5, 13, [-18, 5, -50], 3.8, 14)
-      .post("body", 5, 13, [-29, 5, -54], 3.8, 14);
+      .post("body", 5, 13, [-18, 5, -50], 3.8)
+      .post("body", 5, 13, [-29, 5, -54], 3.8);
     this.place(works, { body: 0x4d6976, metal: 0x2b3a43, accent: 0x9fc6cf, glow: 0x66d4ff });
     const points: THREE.Vector3[] = [];
     for (let i = 1; i < tops.length; i++) {
@@ -534,18 +558,18 @@ void main() {
     }
     // The control tower
     port
-      .post("body", 1.7, 21, [-24, 10.5, -52], 1.2, 12)
-      .post("body", 2.6, 1.4, [-24, 21, -52], 4, 12)
-      .post("metal", 3.8, 1.8, [-24, 22.5, -52], 4.2, 12)
-      .post("body", 4.4, 0.6, [-24, 23.7, -52], 3.4, 12)
+      .post("body", 1.7, 21, [-24, 10.5, -52], 1.2)
+      .post("body", 2.6, 1.4, [-24, 21, -52], 4)
+      .post("metal", 3.8, 1.8, [-24, 22.5, -52], 4.2)
+      .post("body", 4.4, 0.6, [-24, 23.7, -52], 3.4)
       .post("metal", 0.12, 6, [-24, 27, -52]);
     // The last ship, on its pad
     port
-      .post("metal", 9, 1.2, [9, 0.6, -58], 8, 16)
-      .post("body", 3.1, 20, [9, 13.5, -58], 3.1, 16)
+      .post("metal", 9, 1.2, [9, 0.6, -58], 8)
+      .post("body", 3.1, 20, [9, 13.5, -58])
       .add("body", new THREE.ConeGeometry(3.1, 8.5, 16), [9, 27.7, -58])
-      .post("accent", 3.15, 1.1, [9, 20, -58], 3.15, 16)
-      .post("metal", 2.7, 2.4, [9, 2.9, -58], 1.8, 14)
+      .post("accent", 3.15, 1.1, [9, 20, -58])
+      .post("metal", 2.7, 2.4, [9, 2.9, -58], 1.8)
       .box("metal", [1.6, 31, 1.6], [16.5, 15.5, -58])
       .box("metal", [6, 0.5, 1.2], [13.4, 24, -58])
       .box("metal", [6, 0.5, 1.2], [13.4, 13, -58]);

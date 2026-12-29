@@ -36,10 +36,10 @@ const weaponShapes: Record<string, () => PartShape> = {
   rattler() {
     const b = arm(new Builder())
       .box("body", [0.32, 0.32, 0.6], [0, -0.5, 0.25])
-      .post("accent", 0.2, 0.16, [0.24, -0.5, 0.15], 0.2, 10, [0, 0, half]);
+      .post("accent", 0.2, 0.16, [0.24, -0.5, 0.15], 0.2, [0, 0, half]);
     for (let i = 0; i < 4; i++) {
       const angle = (i * Math.PI) / 2 + 0.78;
-      b.tube("metal", 0.05, 0.75, [Math.cos(angle) * 0.09, -0.5 + Math.sin(angle) * 0.09, 0.9], 0.05, 6);
+      b.tube("metal", 0.05, 0.75, [Math.cos(angle) * 0.09, -0.5 + Math.sin(angle) * 0.09, 0.9]);
     }
     b.tube("metal", 0.17, 0.08, [0, -0.5, 1.0]);
     return { builder: b, muzzle: new THREE.Vector3(0, -0.5, 1.3) };
@@ -67,8 +67,8 @@ const weaponShapes: Record<string, () => PartShape> = {
     const b = arm(new Builder())
       .box("body", [0.28, 0.3, 0.6], [0, -0.5, 0.25])
       .box("metal", [0.12, 0.14, 0.6], [0, -0.5, 0.7])
-      .post("metal", 0.42, 0.06, [0, -0.5, 1.15], 0.42, 14, [0, 0, half])
-      .post("accent", 0.14, 0.14, [0, -0.5, 1.15], 0.14, 8, [0, 0, half]);
+      .post("metal", 0.42, 0.06, [0, -0.5, 1.15], 0.42, [0, 0, half])
+      .post("accent", 0.14, 0.14, [0, -0.5, 1.15], 0.14, [0, 0, half]);
     for (let i = 0; i < 12; i++) {
       const angle = (i * Math.PI) / 6;
       b.box(
@@ -87,14 +87,14 @@ const weaponShapes: Record<string, () => PartShape> = {
       .tube("glow", 0.075, 0.1, [0, -0.5, 1.2])
       .ring("accent", 0.15, 0.035, [0, -0.5, 0.65])
       .ring("accent", 0.13, 0.03, [0, -0.5, 0.88])
-      .post("glow", 0.05, 0.36, [0, -0.28, 0.2], 0.05, 6, [half, 0, 0]);
+      .post("glow", 0.05, 0.36, [0, -0.28, 0.2], 0.05, [half, 0, 0]);
     return { builder: b, muzzle: new THREE.Vector3(0, -0.5, 1.28) };
   },
   furnace() {
     const b = arm(new Builder())
       .box("body", [0.34, 0.32, 0.5], [0, -0.5, 0.2])
-      .post("accent", 0.14, 0.62, [0.26, -0.36, 0.05], 0.14, 10, [half, 0, 0])
-      .post("accent", 0.14, 0.62, [-0.26, -0.36, 0.05], 0.14, 10, [half, 0, 0])
+      .post("accent", 0.14, 0.62, [0.26, -0.36, 0.05], 0.14, [half, 0, 0])
+      .post("accent", 0.14, 0.62, [-0.26, -0.36, 0.05], 0.14, [half, 0, 0])
       .tube("metal", 0.1, 0.5, [0, -0.5, 0.65])
       .tube("metal", 0.12, 0.32, [0, -0.5, 1.0], 0.24)
       .tube("glow", 0.12, 0.04, [0, -0.5, 1.14]);
@@ -122,13 +122,12 @@ const weaponShapes: Record<string, () => PartShape> = {
     return { builder: b, muzzle: new THREE.Vector3(0, -0.4, 0.85) };
   },
   thumper() {
-    const barrel = new THREE.CylinderGeometry(0.27, 0.23, 0.95, 12);
     const b = arm(new Builder())
       .box("body", [0.46, 0.4, 0.5], [0, -0.42, 0.05])
-      .add("metal", barrel, [0, -0.12, 0.5], [0.95, 0, 0])
+      .post("metal", 0.23, 0.95, [0, -0.12, 0.5], 0.27, [0.95, 0, 0])
       .ring("accent", 0.27, 0.06, [0, 0.14, 0.87], [-0.62, 0, 0])
-      .post("metal", 0.05, 0.5, [0.2, -0.4, 0.45], 0.05, 6, [0.6, 0, 0])
-      .post("metal", 0.05, 0.5, [-0.2, -0.4, 0.45], 0.05, 6, [0.6, 0, 0]);
+      .post("metal", 0.05, 0.5, [0.2, -0.4, 0.45], 0.05, [0.6, 0, 0])
+      .post("metal", 0.05, 0.5, [-0.2, -0.4, 0.45], 0.05, [0.6, 0, 0]);
     return { builder: b, muzzle: new THREE.Vector3(0, 0.2, 0.95) };
   },
   arc() {
@@ -198,23 +197,23 @@ const legShapes: Record<string, () => PartShape> = {
       .post("metal", 0.36, 0.3, [0, 0.98, 0]);
     bothSides((s) => {
       b.box("metal", [0.4, 0.5, 1.5], [s * 0.66, 0.42, 0])
-        .post("metal", 0.31, 0.4, [s * 0.66, 0.35, 0.75], 0.31, 12, [0, 0, half])
-        .post("metal", 0.31, 0.4, [s * 0.66, 0.35, -0.75], 0.31, 12, [0, 0, half])
+        .post("metal", 0.31, 0.4, [s * 0.66, 0.35, 0.75], 0.31, [0, 0, half])
+        .post("metal", 0.31, 0.4, [s * 0.66, 0.35, -0.75], 0.31, [0, 0, half])
         .box("body", [0.5, 0.12, 1.7], [s * 0.66, 0.74, 0])
         .box("accent", [0.06, 0.16, 1.1], [s * 0.9, 0.42, 0]);
       for (let i = 0; i < 6; i++) {
         b.box("metal", [0.46, 0.06, 0.12], [s * 0.66, 0.68, -0.7 + i * 0.28]);
       }
       for (let i = 0; i < 3; i++) {
-        b.post("body", 0.15, 0.44, [s * 0.66, 0.3, -0.45 + i * 0.45], 0.15, 8, [0, 0, half]);
+        b.post("body", 0.15, 0.44, [s * 0.66, 0.3, -0.45 + i * 0.45], 0.15, [0, 0, half]);
       }
     });
     return { builder: b, hipHeight: 1.1 };
   },
   skirt() {
     const b = new Builder()
-      .post("body", 0.95, 0.34, [0, 0.72, 0], 0.6, 14)
-      .post("metal", 0.8, 0.14, [0, 0.5, 0], 0.95, 14)
+      .post("body", 0.95, 0.34, [0, 0.72, 0], 0.6)
+      .post("metal", 0.8, 0.14, [0, 0.5, 0], 0.95)
       .ring("glow", 0.72, 0.06, [0, 0.42, 0], [half, 0, 0])
       .post("metal", 0.3, 0.34, [0, 1.0, 0]);
     for (let i = 0; i < 4; i++) {
@@ -240,15 +239,15 @@ const generatorShapes: Record<string, () => PartShape> = {
   }),
   drum: () => {
     const b = new Builder()
-      .post("metal", 0.27, 0.8, [0, 0, 0], 0.27, 12, [0, 0, half])
-      .post("accent", 0.29, 0.08, [-0.3, 0, 0], 0.29, 12, [0, 0, half])
-      .post("accent", 0.29, 0.08, [0.3, 0, 0], 0.29, 12, [0, 0, half]);
+      .post("metal", 0.27, 0.8, [0, 0, 0], 0.27, [0, 0, half])
+      .post("accent", 0.29, 0.08, [-0.3, 0, 0], 0.29, [0, 0, half])
+      .post("accent", 0.29, 0.08, [0.3, 0, 0], 0.29, [0, 0, half]);
     b.box("glow", [0.4, 0.07, 0.1], [0, 0, 0.24]);
     return { builder: b };
   },
   bulb: () => ({
     builder: new Builder()
-      .ball("glow", 0.25, [0, 0, 0.06], 2)
+      .ball("glow", 0.25, [0, 0, 0.06])
       .ring("metal", 0.32, 0.05, [0, 0, 0.04])
       .ring("accent", 0.36, 0.03, [0, 0, 0.04], [0, 0.6, 0])
       .box("metal", [0.7, 0.1, 0.12], [0, -0.32, 0]),
@@ -278,7 +277,7 @@ const radiatorShapes: Record<string, () => PartShape> = {
     for (const x of [-0.3, 0, 0.3]) {
       b.ring("accent", 0.28, 0.055, [x, 0.42, -0.05], [0, half, 0]);
     }
-    b.post("glow", 0.06, 0.8, [0, 0.42, 0.22], 0.06, 8, [0, 0, half]);
+    b.post("glow", 0.06, 0.8, [0, 0.42, 0.22], 0.06, [0, 0, half]);
     return { builder: b };
   },
   slab: () => {
@@ -292,7 +291,7 @@ const radiatorShapes: Record<string, () => PartShape> = {
   geyser: () => {
     const b = new Builder().box("metal", [0.86, 0.3, 0.3], [0, -0.05, 0]);
     for (const x of [-0.28, 0.28]) {
-      b.post("body", 0.15, 0.9, [x, 0.45, -0.05], 0.12, 10, [-0.15, 0, 0])
+      b.post("body", 0.15, 0.9, [x, 0.45, -0.05], 0.12, [-0.15, 0, 0])
         .ring("accent", 0.15, 0.04, [x, 0.88, -0.12], [half, 0, 0])
         .post("glow", 0.1, 0.05, [x, 0.9, -0.12]);
     }
@@ -308,7 +307,7 @@ const sensorShapes: Record<string, () => PartShape> = {
       .box("body", [0.5, 0.32, 0.42], [0, 0.3, 0])
       .box("metal", [0.42, 0.18, 0.06], [0, 0.3, 0.22]);
     b.tube("glow", 0.075, 0.06, [-0.1, 0.32, 0.26]).tube("glow", 0.05, 0.06, [0.1, 0.32, 0.26]);
-    b.post("metal", 0.015, 0.4, [0.2, 0.62, -0.1], 0.015, 5);
+    b.post("metal", 0.015, 0.4, [0.2, 0.62, -0.1]);
     return { builder: b };
   },
   marksman: () => ({
@@ -339,7 +338,7 @@ const moduleShapes: Record<string, () => PartShape> = {
     bothSides((s) => {
       b.box("body", [0.12, 0.72, 0.8], [s * 0.72, 0.12, 0], [0, 0, s * -0.1]);
       for (const y of [0, 0.32]) {
-        b.ball("metal", 0.05, [s * 0.3, y, 0.64], 0);
+        b.ball("metal", 0.05, [s * 0.3, y, 0.64]);
       }
     });
     return { builder: b };
@@ -377,7 +376,7 @@ const moduleShapes: Record<string, () => PartShape> = {
     const b = new Builder().box("accent", [0.34, 0.3, 0.2], [-0.4, 0.5, 0.36]);
     b.ball("glow", 0.08, [-0.4, 0.5, 0.48]);
     for (const x of [-0.54, -0.38]) {
-      b.post("metal", 0.06, 0.6, [x, 0.75, -0.1], 0.07, 8, [-0.3, 0, 0]);
+      b.post("metal", 0.06, 0.6, [x, 0.75, -0.1], 0.07, [-0.3, 0, 0]);
     }
     return { builder: b };
   },
@@ -426,7 +425,7 @@ export function torsoShape(style: string): Builder {
         .box("accent", [0.16, 0.7, 0.1], [-0.5, 0.05, 0.48], [-0.1, 0, 0]);
       break;
     case "storm":
-      b.post("body", 0.36, 0.95, [0, 0.08, 0], 0.6, 7)
+      b.post("body", 0.36, 0.95, [0, 0.08, 0], 0.6)
         .post("metal", 0.26, 0.34, [0, -0.5, 0])
         .box("metal", [1.35, 0.14, 0.24], [0, 0.42, 0])
         .ring("glow", 0.5, 0.03, [0, 0.2, 0], [half, 0, 0])

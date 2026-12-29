@@ -7,6 +7,8 @@ import { otherSide, type Fight, type FightEvent, type Side, type Target, type We
 import type { Part, WeaponModel } from "../rules/parts.ts";
 import { damageColors, Effects } from "./effects.ts";
 import { Environment } from "./environment.ts";
+import { Finisher } from "./finisher.ts";
+import { FrameTimer } from "./frameTimer.ts";
 import { RobotModel } from "./robot.ts";
 
 export type Shot = "title" | "fight" | "meet" | "workshop" | "vista";
@@ -27,6 +29,10 @@ const plans: Record<Shot, CameraPlan> = {
   vista: { position: [0.2, 3.2, 11], target: [0, 3.4, -10], vertical: 40, horizontal: 44 },
 };
 
+/** The most pixels to draw for each pixel of the page, along one side. */
+const sharpRatio = 2;
+const coarseRatio = 1.4;
+
 const playerSpot = new THREE.Vector3(-1.25, 0, 3.9);
 const enemySpot = new THREE.Vector3(0.75, 0, -2.6);
 
@@ -46,6 +52,9 @@ export interface Region {
 export class Stage {
   readonly effects = new Effects();
   private readonly renderer: THREE.WebGLRenderer;
+  private readonly finisher: Finisher;
+  private readonly frameTimer = new FrameTimer();
+  private savings = 0;
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(40, 1, 0.1, 320);
   private readonly cameraPosition = new THREE.Vector3();
@@ -62,11 +71,13 @@ export class Stage {
   private readonly calmMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   constructor(canvas: HTMLCanvasElement) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    this.renderer = new THREE.WebGLRenderer({ canvas });
+    this.finisher = new Finisher(this.renderer);
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, sharpRatio));
     this.renderer.shadowMap.enabled = true;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
+    this.scene.environmentIntensity = 0.85;
     this.scene.add(this.effects.root);
     this.player = new RobotModel(this.effects, "survey", 1);
     this.player.root.position.copy(playerSpot);
@@ -84,6 +95,7 @@ export class Stage {
     this.environment = new Environment(id, this.effects);
     this.scene.add(this.environment.root);
     this.scene.fog = this.environment.fog;
+    this.scene.environment = this.environment.createReflections(this.renderer);
   }
 
   /** Prepares a fresh player robot, for example after it was destroyed. */
@@ -130,6 +142,20 @@ export class Stage {
   resize(width: number, height: number): void {
     this.size = { width, height };
     this.renderer.setSize(width, height, false);
+  }
+
+  /** Draws with less detail if the device is too slow.  Call this every frame. */
+  adjustDetail(secondsSinceLastFrame: number): void {
+    if (this.savings === 2 || !this.frameTimer.add(secondsSinceLastFrame)) {
+      return;
+    }
+    this.savings += 1;
+    if (this.savings === 1 && this.renderer.getPixelRatio() > coarseRatio) {
+      this.renderer.setPixelRatio(coarseRatio);
+    } else {
+      this.savings = 2;
+      this.finisher.simplify();
+    }
   }
 
   /** Where a target is on the screen, in pixels. */
@@ -338,7 +364,7 @@ export class Stage {
     this.enemy?.update(seconds, fight?.enemy ?? null);
     this.effects.update(seconds);
     this.updateCamera(seconds);
-    this.renderer.render(this.scene, this.camera);
+    this.finisher.render(this.scene, this.camera);
   }
 
   /** What the camera looks at.  It looks higher up at a bigger enemy. */

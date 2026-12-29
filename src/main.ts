@@ -728,6 +728,7 @@ class Game {
   }
 
   private onFrame(time: number): void {
+    this.stage.adjustDetail((time - this.previousTime) / 1000);
     const elapsed = Math.min(maxFrameSeconds, Math.max(0, time - this.previousTime) / 1000);
     this.previousTime = time;
     const { battle } = this;

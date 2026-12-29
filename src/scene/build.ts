@@ -1,8 +1,10 @@
 // Tools for building models from simple shapes.
 
 import * as THREE from "three";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Origin } from "../rules/parts.ts";
+import { wearSurface } from "./surface.ts";
 
 export type Slot = "body" | "metal" | "accent" | "glow";
 
@@ -24,26 +26,88 @@ export const palettes: Record<Origin, Palette> = {
 export type Materials = Record<Slot, THREE.MeshStandardMaterial>;
 
 export function createMaterials(palette: Palette): Materials {
-  const make = (color: number, roughness: number, metalness: number) =>
-    new THREE.MeshStandardMaterial({
-      color,
-      roughness,
-      metalness,
-      flatShading: true,
-      vertexColors: true,
-    });
-  const glow = make(palette.glow, 0.5, 0);
+  const make = (color: number, roughness = 0.5) =>
+    new THREE.MeshStandardMaterial({ color, roughness, vertexColors: true });
+  const glow = make(palette.glow);
   glow.emissive.set(palette.glow);
   glow.emissiveIntensity = 1.6;
   return {
-    body: make(palette.body, 0.68, 0.05),
-    metal: make(palette.metal, 0.45, 0.2),
-    accent: make(palette.accent, 0.55, 0.05),
+    body: wearSurface(make(palette.body), "paint"),
+    metal: wearSurface(make(palette.metal), "bare"),
+    accent: wearSurface(make(palette.accent), "paint"),
     glow,
   };
 }
 
 export type Vector = [number, number, number];
+
+/**
+ * The size of a shape, so that its surface can be worn at the edges.  A box has
+ * half its width, height, and depth.  A cylinder has its radius, half its
+ * height, and -1.  Other shapes have zeros, and no worn edges.
+ */
+type Extent = Vector;
+
+/** A cylinder with smooth sides, and a bevel at both ends. */
+function beveledCylinder(top: number, bottom: number, height: number): THREE.BufferGeometry {
+  const sides = Math.max(top, bottom) > 0.4 ? 36 : 22;
+  const bevel = Math.min(0.02, height * 0.3, Math.min(top, bottom) * 0.35);
+  const corner = bevel * 0.3;
+  const end = height / 2;
+  const slope = (bottom - top) / height;
+  /** Points from the center of the base to the center of the top, with normals. */
+  const profile = [
+    { radius: 0, y: -end, out: 0, up: -1 },
+    { radius: bottom - bevel, y: -end, out: 0, up: -1 },
+    { radius: bottom - corner, y: -end + corner, out: 1, up: -1 },
+    { radius: bottom, y: -end + bevel, out: 1, up: slope },
+    { radius: top, y: end - bevel, out: 1, up: slope },
+    { radius: top - corner, y: end - corner, out: 1, up: 1 },
+    { radius: top - bevel, y: end, out: 0, up: 1 },
+    { radius: 0, y: end, out: 0, up: 1 },
+  ];
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const add = ({ radius, y, out, up }: (typeof profile)[number], side: number): void => {
+    const angle = (side / sides) * Math.PI * 2;
+    const [x, z] = [Math.sin(angle), Math.cos(angle)];
+    const length = Math.hypot(out, up);
+    positions.push(x * radius, y, z * radius);
+    normals.push((x * out) / length, up / length, (z * out) / length);
+  };
+  for (let side = 0; side < sides; side++) {
+    for (let i = 1; i < profile.length; i++) {
+      const [low, high] = [profile[i - 1]!, profile[i]!];
+      add(low, side);
+      add(low, side + 1);
+      add(high, side + 1);
+      add(low, side);
+      add(high, side + 1);
+      add(high, side);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3));
+  return geometry;
+}
+
+/** Makes a box narrower toward the top, and tilts its normals to match. */
+function taperBox(geometry: THREE.BufferGeometry, height: number, taper: number): void {
+  const points = geometry.getAttribute("position");
+  const normals = geometry.getAttribute("normal");
+  const normal = new THREE.Vector3();
+  const slope = (taper - 1) / height;
+  for (let i = 0; i < points.count; i++) {
+    const [x, y, z] = [points.getX(i), points.getY(i), points.getZ(i)];
+    const scale = 1 + slope * (y + height / 2);
+    normal.set(normals.getX(i) / scale, normals.getY(i), normals.getZ(i) / scale);
+    normal.y -= slope * (x * normal.x + z * normal.z);
+    normal.normalize();
+    points.setXYZ(i, x * scale, y, z * scale);
+    normals.setXYZ(i, normal.x, normal.y, normal.z);
+  }
+}
 
 /** Collects shapes, and merges them into one mesh for each material. */
 export class Builder {
@@ -61,8 +125,21 @@ export class Builder {
     source: THREE.BufferGeometry,
     position: Vector = [0, 0, 0],
     rotation: Vector = [0, 0, 0],
+    extent: Extent = [0, 0, 0],
+    taper = 1,
   ): this {
     const geometry = source.index === null ? source : source.toNonIndexed();
+    const { count } = geometry.getAttribute("position");
+    // The surface needs the place of each point on its own shape.
+    geometry.setAttribute("local", geometry.getAttribute("position").clone());
+    const extents = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      extents.set(extent, i * 3);
+    }
+    geometry.setAttribute("extent", new THREE.BufferAttribute(extents, 3));
+    if (taper !== 1) {
+      taperBox(geometry, extent[1] * 2, taper);
+    }
     geometry.applyMatrix4(
       new THREE.Matrix4().compose(
         new THREE.Vector3(...position),
@@ -72,7 +149,6 @@ export class Builder {
     );
     geometry.deleteAttribute("uv");
     // Each shape is slightly lighter or darker, like panels of different ages.
-    const count = geometry.getAttribute("position").count;
     const shade = 0.84 + this.noise() * 0.26;
     geometry.setAttribute(
       "color",
@@ -85,7 +161,7 @@ export class Builder {
   }
 
   box(slot: Slot, size: Vector, position?: Vector, rotation?: Vector): this {
-    return this.add(slot, new THREE.BoxGeometry(...size), position, rotation);
+    return this.wedge(slot, size, 1, position, rotation);
   }
 
   /** A box whose top is narrower than its base. */
@@ -96,15 +172,16 @@ export class Builder {
     position?: Vector,
     rotation?: Vector,
   ): this {
-    const geometry = new THREE.BoxGeometry(...size);
-    const points = geometry.getAttribute("position");
-    for (let i = 0; i < points.count; i++) {
-      if (points.getY(i) > 0) {
-        points.setX(i, points.getX(i) * taper);
-        points.setZ(i, points.getZ(i) * taper);
-      }
-    }
-    return this.add(slot, geometry, position, rotation);
+    const bevel = Math.min(Math.min(...size) * 0.18, 0.028);
+    const [x, y, z] = size;
+    return this.add(
+      slot,
+      new RoundedBoxGeometry(x, y, z, 1, bevel),
+      position,
+      rotation,
+      [x / 2, y / 2, z / 2],
+      taper,
+    );
   }
 
   /** A tube along the z axis. */
@@ -114,11 +191,8 @@ export class Builder {
     length: number,
     position?: Vector,
     endRadius = radius,
-    sides = 10,
   ): this {
-    const geometry = new THREE.CylinderGeometry(endRadius, radius, length, sides);
-    geometry.rotateX(Math.PI / 2);
-    return this.add(slot, geometry, position);
+    return this.post(slot, radius, length, position, endRadius, [Math.PI / 2, 0, 0]);
   }
 
   /** A tube along the y axis. */
@@ -128,19 +202,19 @@ export class Builder {
     height: number,
     position?: Vector,
     topRadius = radius,
-    sides = 10,
     rotation?: Vector,
   ): this {
     return this.add(
       slot,
-      new THREE.CylinderGeometry(topRadius, radius, height, sides),
+      beveledCylinder(topRadius, radius, height),
       position,
       rotation,
+      [Math.max(radius, topRadius), height / 2, -1],
     );
   }
 
-  ball(slot: Slot, radius: number, position?: Vector, detail = 1): this {
-    return this.add(slot, new THREE.IcosahedronGeometry(radius, detail), position);
+  ball(slot: Slot, radius: number, position?: Vector): this {
+    return this.add(slot, new THREE.SphereGeometry(radius, 22, 14), position);
   }
 
   ring(
@@ -152,7 +226,7 @@ export class Builder {
   ): this {
     return this.add(
       slot,
-      new THREE.TorusGeometry(radius, thickness, 6, 18),
+      new THREE.TorusGeometry(radius, thickness, 10, 32),
       position,
       rotation,
     );
@@ -163,7 +237,6 @@ export class Builder {
     for (const [slot, geometries] of this.shapes) {
       const merged = mergeGeometries(geometries);
       geometries.forEach((geometry) => geometry.dispose());
-      merged.computeVertexNormals();
       const mesh = new THREE.Mesh(merged, materials[slot]);
       mesh.castShadow = slot !== "glow";
       mesh.receiveShadow = true;

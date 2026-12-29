@@ -54,7 +54,8 @@ function render(canvas: HTMLCanvasElement): void {
   const fight = new Fight(player, opponent, () => 0.99);
 
   const stage = new Stage(canvas);
-  stage.resize(width * oversize, height * oversize);
+  // Only the last frame is kept, so the others are tiny to save time.
+  stage.resize(16, 7);
   stage.setArea("scrapfields");
   stage.setPlayer(player.parts);
   stage.setEnemy(enemy, opponent.parts);
@@ -82,9 +83,10 @@ function render(canvas: HTMLCanvasElement): void {
   step(framesAfterLastShot);
 
   // The game has no camera at the side, so draw the last frame again from there.
+  stage.resize(width * oversize, height * oversize);
   const tangent = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
   stage.effects.setScale((height * oversize) / (2 * tangent));
-  stage["renderer"].render(stage["scene"], camera);
+  stage["finisher"].render(stage["scene"], camera);
 }
 
 function shrink(source: HTMLCanvasElement): Promise<Blob> {
