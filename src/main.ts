@@ -40,6 +40,7 @@ import {
   encounterScreen,
   endScreen,
   finaleScreen,
+  optionButton,
   storyScreen,
   titleScreen,
 } from "./ui/screens.ts";
@@ -583,18 +584,14 @@ class Game {
         outgoing === null
           ? "Goes into an empty slot"
           : `Replaces ${modelOf(outgoing).name}, ${isWorking(outgoing) ? `${Math.round(partCondition(outgoing) * 100)}% intact` : "destroyed"}`;
-      return h(
-        "button",
-        {
-          class: "option",
-          disabled: refused,
-          onclick: () => {
-            this.resumeFight();
-            fight.startSwap("player", spare, outgoing);
-          },
+      return optionButton(
+        modelOf(spare).name,
+        refused ? plan : effect,
+        () => {
+          this.resumeFight();
+          fight.startSwap("player", spare, outgoing);
         },
-        h("strong", {}, modelOf(spare).name),
-        h("span", {}, refused ? plan : effect),
+        refused,
       );
     });
     this.showOverlay(

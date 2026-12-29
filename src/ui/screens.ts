@@ -10,6 +10,26 @@ import { h } from "./dom.ts";
 
 const repository = "https://github.com/wisnij/salvage-rights";
 
+/** Text and choices at the bottom of the screen.  Only the content scrolls. */
+function sheet(content: (Node | string | false)[], ...buttons: HTMLElement[]): HTMLElement {
+  return h("div", { class: "sheet" }, h("div", { class: "sheet-body" }, ...content), ...buttons);
+}
+
+/** A button with a name and a short explanation. */
+export function optionButton(
+  name: string,
+  effect: string | null,
+  onClick: () => void,
+  disabled = false,
+): HTMLButtonElement {
+  return h(
+    "button",
+    { class: "option", disabled, onclick: onClick },
+    h("strong", {}, name),
+    effect !== null && h("span", {}, effect),
+  );
+}
+
 export function titleScreen(options: {
   canContinue: boolean;
   muted: boolean;
@@ -33,13 +53,14 @@ export function titleScreen(options: {
     { class: "screen title-screen" },
     h("h1", {}, title),
     h("div", { class: "gap" }),
-    options.canContinue &&
-      h("button", { class: "primary", onclick: options.onContinue }, "Continue"),
-    h(
-      "button",
-      { class: options.canContinue ? "secondary" : "primary", onclick: options.onNew },
-      options.canContinue ? "Start again" : "Start walking",
-    ),
+    options.canContinue
+      ? h(
+          "div",
+          { class: "wings pair" },
+          h("button", { class: "wing evade", onclick: options.onNew }, "Start again"),
+          h("button", { class: "wing vent urgent", onclick: options.onContinue }, "Continue"),
+        )
+      : h("button", { class: "primary", onclick: options.onNew }, "Start walking"),
     h("div", { class: "title-links" }, sound, h("button", { class: "quiet", onclick: options.onAbout }, "About")),
   );
 }
@@ -52,18 +73,11 @@ export function difficultyScreen(
     "div",
     { class: "screen story" },
     h("div", { class: "gap" }),
-    h(
-      "div",
-      { class: "panel" },
-      h("h2", {}, "How hard should it be?"),
-      ...difficulties.map((difficulty) =>
-        h(
-          "button",
-          { class: "option", onclick: () => onChoose(difficulty.id) },
-          h("strong", {}, difficulty.name),
-          h("span", {}, difficulty.description),
-        ),
-      ),
+    sheet(
+      [
+        h("h2", {}, "How hard should it be?"),
+        ...difficulties.map(({ id, name, description }) => optionButton(name, description, () => onChoose(id))),
+      ],
       h("button", { class: "quiet", onclick: onBack }, "Back"),
     ),
   );
@@ -98,7 +112,7 @@ export function storyScreen(
     "div",
     { class: `screen story ${style}` },
     h("div", { class: "gap" }),
-    h("div", { class: "panel" }, heading !== null && h("h2", {}, heading), body, next),
+    sheet([heading !== null && h("h2", {}, heading), body], next),
   );
 }
 
@@ -108,30 +122,20 @@ export function encounterScreen(id: string, run: Run, onChoose: (choice: Choice)
     "div",
     { class: "screen story" },
     h("div", { class: "gap" }),
-    h(
-      "div",
-      { class: "panel" },
+    sheet([
       h("h2", {}, encounter.title),
       h("p", {}, encounter.text),
       ...encounter.choices.map((choice) =>
-        h(
-          "button",
-          {
-            class: "option",
-            disabled: (choice.cost ?? 0) > run.scrap,
-            onclick: () => onChoose(choice),
-          },
-          h("strong", {}, choice.label),
-          h(
-            "span",
-            {},
-            choice.cost === undefined
-              ? choice.effect
-              : `${choice.effect}.  Costs ${choice.cost} of your ${run.scrap} scrap`,
-          ),
+        optionButton(
+          choice.label,
+          choice.cost === undefined
+            ? choice.effect
+            : `${choice.effect}.  Costs ${choice.cost} of your ${run.scrap} scrap`,
+          () => onChoose(choice),
+          (choice.cost ?? 0) > run.scrap,
         ),
       ),
-    ),
+    ]),
   );
 }
 
@@ -140,15 +144,11 @@ export function finaleScreen(onChoose: (ending: readonly string[]) => void): HTM
     "div",
     { class: "screen story" },
     h("div", { class: "gap" }),
-    h(
-      "div",
-      { class: "panel" },
+    sheet([
       h("h2", {}, finale.title),
       ...finale.text.map((text) => h("p", {}, text)),
-      ...finale.choices.map((choice) =>
-        h("button", { class: "option", onclick: () => onChoose(choice.ending) }, h("strong", {}, choice.label)),
-      ),
-    ),
+      ...finale.choices.map((choice) => optionButton(choice.label, null, () => onChoose(choice.ending))),
+    ]),
   );
 }
 
@@ -167,12 +167,12 @@ export function endScreen(run: Run, won: boolean, text: string, onDone: () => vo
     "div",
     { class: "screen story" },
     h("div", { class: "gap" }),
-    h(
-      "div",
-      { class: "panel" },
-      h("h2", {}, won ? "Departed" : "Your machine is lost"),
-      h("p", {}, text),
-      h("dl", {}, ...rows.flatMap(([name, value]) => [h("dt", {}, name), h("dd", {}, value)])),
+    sheet(
+      [
+        h("h2", {}, won ? "Departed" : "Your machine is lost"),
+        h("p", {}, text),
+        h("dl", {}, ...rows.flatMap(([name, value]) => [h("dt", {}, name), h("dd", {}, value)])),
+      ],
       h("button", { class: "primary", onclick: onDone }, won ? "The end" : "Try again"),
     ),
   );
@@ -186,9 +186,13 @@ export function dialog(heading: string, body: (Node | string)[], buttons: HTMLEl
     h(
       "div",
       { class: "panel" },
-      h("h2", {}, heading),
-      ...body.map((item) => (typeof item === "string" ? h("p", {}, item) : item)),
-      ...buttons,
+      h(
+        "div",
+        { class: "panel-body" },
+        h("h2", {}, heading),
+        ...body.map((item) => (typeof item === "string" ? h("p", {}, item) : item)),
+        ...buttons,
+      ),
     ),
   );
   root.setAttribute("role", "dialog");

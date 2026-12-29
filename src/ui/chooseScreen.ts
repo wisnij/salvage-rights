@@ -148,7 +148,7 @@ export class ChooseScreen {
           ),
         h(
           "div",
-          { class: "wings" },
+          { class: "wings pair" },
           h(
             "button",
             { class: "wing evade", onclick: actions.openWorkshop },

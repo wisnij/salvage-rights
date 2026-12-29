@@ -1,6 +1,7 @@
 // Where the player deals with salvage, repairs, and upgrades.
 
 import {
+  failingAt,
   kindNames,
   modelOf,
   partCondition,
@@ -72,6 +73,7 @@ export class Workshop {
     const scroll = this.list.scrollTop;
     const si = new Bar("si");
     si.set(run.si / maxSi(run));
+    si.root.classList.toggle("low", run.si / maxSi(run) <= failingAt);
     const repair = repairPrice(run, maxSi(run));
     const tabButton = (tab: "parts" | "upgrades", text: string) => {
       const button = h(
@@ -96,7 +98,7 @@ export class Workshop {
       h("div", { class: "gap" }),
       h(
         "div",
-        { class: "panel" },
+        { class: "sheet" },
         h(
           "div",
           { class: "row" },

@@ -14,22 +14,18 @@
 
 :root {
   color-scheme: dark;
-  --panel: rgb(27 26 25 / 88%);
-  --raised: #3a3734;
-  --line: #5d5852;
-  --text: #f4f0e8;
-  --muted: #beb6aa;
+  --ink: #eafffb;
+  --ink-soft: #cfe3df;
+  --muted: #a9c4bf;
+  --glass: #06262e;
+  --glass-bright: #083a45;
+  --edge: #55696d;
   --action: #f2b63c;
-  --si: #8fce7e;
   --shield: #7ad8ff;
   --durability: #b9c7d2;
   --heat: #f0813a;
   --danger: #ff5a45;
   --good: #a6efa0;
-  --ink: #eafffb;
-  --ink-soft: #cfe3df;
-  --glass: #06262e;
-  --glass-bright: #083a45;
 }
 
 * {
@@ -41,12 +37,12 @@ body {
   height: 100%;
   margin: 0;
   overflow: hidden;
-  background: #1b1a19;
+  background: #041218;
 }
 
 body {
-  color: var(--text);
-  font: 15px/1.4 system-ui, sans-serif;
+  color: var(--ink);
+  font: 15px/1.4 B612, system-ui, sans-serif;
   -webkit-user-select: none;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
@@ -108,8 +104,9 @@ button:disabled {
 
 button:focus-visible,
 a:focus-visible {
-  outline: 3px solid var(--text);
-  outline-offset: 1px;
+  outline: 3px solid var(--ink);
+  /* Inside, because buttons with cut corners hide everything outside them. */
+  outline-offset: -5px;
 }
 
 /* Layout shared by every screen */
@@ -129,16 +126,6 @@ a:focus-visible {
   min-height: 90px;
 }
 
-.panel {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 12px;
-  border-radius: 10px;
-  background: var(--panel);
-  pointer-events: auto;
-}
-
 .row {
   display: flex;
   align-items: center;
@@ -152,24 +139,63 @@ a:focus-visible {
   min-width: 0;
 }
 
+/*
+ * Buttons and rows with cut corners.  The element is the edge, and ::before is
+ * the inside.
+ */
 .primary,
-.secondary {
-  width: 100%;
-  min-height: 48px;
-  border-radius: 8px;
-  font-weight: 650;
+.secondary,
+.small,
+.tab,
+.option,
+.part,
+.upgrade,
+.empty {
+  position: relative;
+  isolation: isolate;
+  clip-path: var(--cut);
+  background: var(--edge);
 }
 
-.primary {
+.secondary::before,
+.small::before,
+.tab::before,
+.option::before,
+.part::before,
+.upgrade::before,
+.empty::before {
+  content: "";
+  position: absolute;
+  inset: 1.5px;
+  z-index: -1;
+  clip-path: var(--cut);
+  background: var(--glass);
+}
+
+.primary,
+.secondary {
+  --cut: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
+  flex-shrink: 0;
+  width: 100%;
+  min-height: 48px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.primary,
+.small.strong {
   background: var(--action);
   color: #241a05;
 }
 
-.secondary {
-  background: var(--raised);
+.primary:focus-visible,
+.small.strong:focus-visible,
+.wing.urgent:focus-visible {
+  outline-color: #241a05;
 }
 
 .quiet {
+  flex-shrink: 0;
   min-height: 44px;
   background: none;
 }
@@ -182,23 +208,70 @@ a.secondary {
 }
 
 .small {
-  min-height: 40px;
-  padding: 4px 12px;
-  border-radius: 7px;
-  background: var(--raised);
+  --cut: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px);
+  min-height: 42px;
+  padding: 4px 14px;
+  font-size: 14px;
 }
 
 .small.strong {
-  background: var(--action);
-  color: #241a05;
-  font-weight: 650;
+  font-weight: 700;
+}
+
+.small.strong::before {
+  background: none;
 }
 
 .small:disabled,
 .option:disabled {
-  background: none;
-  box-shadow: inset 0 0 0 1px var(--line);
+  background: #55696d80;
   color: var(--muted);
+}
+
+.small:disabled::before,
+.option:disabled::before {
+  background: #0b1a1f;
+}
+
+/* Text and choices at the bottom of a screen, on a darkened scene */
+
+.sheet {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 78vh;
+  pointer-events: auto;
+}
+
+.sheet::before {
+  content: "";
+  position: absolute;
+  inset: -64px -100vw -40px;
+  z-index: -1;
+  background: linear-gradient(#04121800, #041218d9 72px, #041218f2);
+}
+
+.sheet-body {
+  display: grid;
+  gap: 12px;
+  padding: 0 6px;
+  overflow-y: auto;
+}
+
+/* The last button follows the shape of the visor, like Evade and Vent. */
+.sheet > .primary {
+  --cut: none;
+  min-height: 50px;
+  border-radius: 0 0 22px 22px;
+  font-size: 17px;
+}
+
+.sheet-body,
+.scroll,
+.panel-body {
+  scrollbar-color: var(--edge) #0000;
+  scrollbar-width: thin;
 }
 
 /* Bars */
@@ -218,11 +291,17 @@ a.secondary {
 }
 
 .si {
-  height: 11px;
+  height: 8px;
+  border-radius: 0;
+  background: #eafffb38;
 }
 
 .si .fill {
-  background: var(--si);
+  background: var(--ink);
+}
+
+.si.low .fill {
+  background: var(--danger);
 }
 
 .durability .fill {
@@ -246,11 +325,13 @@ a.secondary {
 }
 
 .title-screen h1 {
-  margin-top: 7vh;
-  font-size: clamp(44px, 14vw, 68px);
-  font-weight: 800;
-  line-height: 0.95;
-  letter-spacing: -0.03em;
+  /* One word on each line. */
+  width: min-content;
+  margin-top: 6vh;
+  font-size: clamp(48px, 16vw, 76px);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.04em;
   text-align: center;
   text-shadow: 0 2px 24px rgb(20 10 0 / 55%);
 }
@@ -264,17 +345,18 @@ a.secondary {
   gap: 28px;
 }
 
+.title-screen > .wings,
+.title-screen > .primary {
+  width: 100%;
+}
+
 .title-screen .quiet {
   text-shadow: 0 1px 6px #000;
 }
 
-.story .panel {
-  gap: 12px;
-  max-height: 78vh;
-  padding: 18px;
-  overflow-y: auto;
-  font-size: 17px;
-  line-height: 1.5;
+.story .sheet {
+  font-size: 16px;
+  line-height: 1.55;
 }
 
 .story-body {
@@ -282,27 +364,47 @@ a.secondary {
   gap: 10px;
 }
 
-.ticket .panel {
-  background: #efe7d2;
+/* A maintenance ticket, on a strip of paper with holes at both sides */
+.ticket .sheet-body {
+  padding: 18px 30px 20px;
+  background:
+    radial-gradient(circle at 12px 10px, #041218 3.5px, #0000 4.2px) 0 0 / 24px 20px repeat-y,
+    radial-gradient(circle at 12px 10px, #041218 3.5px, #0000 4.2px) 100% 0 / 24px 20px repeat-y,
+    linear-gradient(90deg, #0000 24px, #cfc4a6 24px 25px, #0000 25px calc(100% - 25px), #cfc4a6 calc(100% - 25px) calc(100% - 24px), #0000 0),
+    #efe7d2;
   color: #2b261d;
   font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
   font-size: 15px;
 }
 
+.ticket h2 {
+  padding-bottom: 6px;
+  border-bottom: 2px solid #2b261d;
+  font-size: 18px;
+}
+
 .option {
-  flex-shrink: 0;
+  --cut: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
   display: grid;
-  gap: 2px;
+  align-content: center;
+  gap: 3px;
   min-height: 52px;
-  padding: 9px 12px;
-  border-radius: 8px;
-  background: var(--raised);
+  padding: 10px 16px;
+  line-height: 1.35;
   text-align: left;
 }
 
+.option strong {
+  font-size: 16px;
+}
+
 .option span {
-  color: var(--muted);
+  color: var(--ink-soft);
   font-size: 14px;
+}
+
+.option:active::before {
+  background: var(--glass-bright);
 }
 
 dl {
@@ -330,17 +432,16 @@ dd {
 
 .dot {
   flex: 1;
-  height: 6px;
-  border-radius: 3px;
-  background: var(--raised);
+  height: 4px;
+  background: #eafffb40;
 }
 
 .dot.boss {
-  height: 10px;
+  height: 8px;
 }
 
 .dot.done {
-  background: var(--muted);
+  background: var(--ink);
 }
 
 .dot.here {
@@ -354,17 +455,21 @@ dd {
 }
 
 .chip {
-  padding: 1px 7px;
-  border-radius: 5px;
-  background: rgb(0 0 0 / 32%);
-  color: #ddd6ca;
-  font-size: 13px;
+  padding: 2px 7px;
+  background: #eafffb1c;
+  color: var(--ink-soft);
+  font-size: 12px;
 }
 
 /* Workshop */
 
-.workshop .panel {
+.workshop .sheet {
+  gap: 9px;
   max-height: 72vh;
+}
+
+.workshop .sheet > .row {
+  padding: 0 4px;
 }
 
 .scrap {
@@ -388,15 +493,25 @@ dd {
 }
 
 .tab {
-  min-height: 42px;
-  background: none;
+  --cut: polygon(0 0, 100% 0, calc(100% - 11px) 100%, 0 100%);
+  min-height: 44px;
   color: var(--muted);
-  box-shadow: inset 0 -2px 0 var(--line);
+  font-size: 14px;
+}
+
+.tab + .tab {
+  --cut: polygon(11px 0, 100% 0, 100% 100%, 0 100%);
+  margin-left: -6px;
 }
 
 .tab.current {
-  color: var(--text);
-  box-shadow: inset 0 -3px 0 var(--action);
+  background: var(--action);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.tab.current::before {
+  background: linear-gradient(#0000 calc(100% - 3px), var(--action) 0), var(--glass-bright);
 }
 
 .message {
@@ -405,9 +520,10 @@ dd {
 
 .scroll {
   display: grid;
-  gap: 6px;
+  gap: 5px;
   align-content: start;
   min-height: 90px;
+  padding-right: 6px;
   overflow-y: auto;
 }
 
@@ -415,13 +531,23 @@ dd {
   margin-top: 6px;
 }
 
-.part {
-  border-radius: 8px;
-  background: var(--raised);
+.part,
+.upgrade,
+.empty {
+  --cut: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%);
 }
 
+.part.open {
+  background: var(--ink);
+}
+
+/* Salvage is gone if the player leaves it. */
 .part.salvage {
-  background: #4c4130;
+  background: var(--action);
+}
+
+.part.salvage::before {
+  background: #33270f;
 }
 
 .part-top {
@@ -431,25 +557,28 @@ dd {
   gap: 5px 8px;
   width: 100%;
   min-height: 46px;
-  padding: 8px 10px;
+  padding: 8px 12px 10px;
   background: none;
   text-align: left;
 }
 
 .part-top .bar {
-  width: 100%;
+  width: calc(100% - 8px);
+  height: 4px;
+  border-radius: 0;
+  background: #eafffb33;
 }
 
 .part-kind {
   margin-left: auto;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 12px;
 }
 
 .swatch {
-  width: 12px;
+  width: 14px;
   height: 12px;
-  border-radius: 3px;
+  clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
 }
 
 .swatch.survey { background: #b9b08a; }
@@ -460,15 +589,15 @@ dd {
 
 .tag {
   padding: 0 6px;
-  border-radius: 4px;
-  background: rgb(0 0 0 / 35%);
-  font-size: 13px;
+  background: #eafffb1c;
+  font-size: 12px;
 }
 
 .details {
   display: grid;
   gap: 8px;
-  padding: 0 10px 10px;
+  padding: 0 12px 12px;
+  font-size: 14px;
 }
 
 .buttons {
@@ -477,16 +606,15 @@ dd {
   gap: 6px;
 }
 
-.details .small:not(.strong) {
-  background: #57524c;
-}
-
 .empty {
-  padding: 8px 10px;
-  border-radius: 8px;
-  box-shadow: inset 0 0 0 1px var(--line);
+  padding: 10px 12px;
+  background: #55696d80;
   color: var(--muted);
   font-size: 14px;
+}
+
+.empty::before {
+  background: #0b1a1f;
 }
 
 .upgrade {
@@ -494,8 +622,6 @@ dd {
   align-items: center;
   gap: 10px;
   padding: 10px 12px;
-  border-radius: 8px;
-  background: var(--raised);
 }
 
 .upgrade .grow {
@@ -503,7 +629,7 @@ dd {
 }
 
 .upgrade span {
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .level {
@@ -514,8 +640,6 @@ dd {
 
 .visor {
   position: relative;
-  color: var(--ink);
-  font-family: B612, system-ui, sans-serif;
   line-height: 1.2;
 }
 
@@ -601,7 +725,7 @@ dd {
   margin-left: -6px;
   padding: 0 14px 0 17px;
   clip-path: var(--cut);
-  background: #3e4f54;
+  background: var(--edge);
   color: var(--ink);
   font-size: 15px;
   text-align: left;
@@ -870,7 +994,7 @@ dd {
   white-space: normal;
 }
 
-.choose .wings {
+.wings.pair {
   grid-template-columns: 1fr 1fr;
 }
 
@@ -1016,7 +1140,7 @@ dd {
   height: 44px;
   padding: 0 14px;
   clip-path: var(--cut);
-  background: #3e4f54;
+  background: var(--edge);
   color: var(--ink-soft);
   font-size: 14px;
   white-space: nowrap;
@@ -1232,21 +1356,41 @@ dd {
   display: grid;
   place-items: center;
   padding: 16px;
-  background: rgb(10 8 6 / 62%);
+  background: #041218b0;
 }
 
 .dialog.tip {
-  background: rgb(10 8 6 / 35%);
+  background: #04121866;
 }
 
-.dialog .panel {
+.panel {
+  --cut: polygon(22px 0, 100% 0, 100% calc(100% - 22px), calc(100% - 22px) 100%, 0 100%, 0 22px);
   width: 100%;
   max-width: 420px;
+  padding: 1.5px;
+  clip-path: var(--cut);
+  background: var(--edge);
+  pointer-events: auto;
+}
+
+.panel-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
   max-height: 88vh;
-  padding: 18px;
+  padding: 20px 20px 24px;
   overflow-y: auto;
-  background: #262422;
-  font-size: 16px;
+  clip-path: var(--cut);
+  background: #06202a;
+  line-height: 1.5;
+}
+
+.panel-body > .secondary::before {
+  background: var(--glass-bright);
+}
+
+.panel-body > .option {
+  flex-shrink: 0;
 }
 
 /* Short screens, such as a phone browser that shows its toolbars */
@@ -1275,7 +1419,7 @@ dd {
     max-width: none;
   }
 
-  .screen:not(.title-screen) > .panel,
+  .screen:not(.title-screen) > .sheet,
   .visor-bottom {
     align-self: flex-end;
     width: 52%;
@@ -1293,6 +1437,12 @@ dd {
 
   .visor::before {
     background: linear-gradient(90deg, #0000 40%, #041218d9 56%), linear-gradient(#041218cc, #0000 30%);
+  }
+
+  .sheet::before {
+    position: fixed;
+    inset: 0;
+    background: linear-gradient(90deg, #04121800 34%, #041218e6 49%);
   }
 
   .visor-top {
@@ -1334,8 +1484,9 @@ dd {
     height: 44px;
   }
 
-  /* Small enough for one line, so that everything fits. */
+  /* On one line, so that everything fits. */
   .title-screen h1 {
+    width: auto;
     margin-top: 0;
     font-size: 44px;
   }
