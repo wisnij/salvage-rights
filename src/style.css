@@ -990,11 +990,7 @@ dd {
 }
 
 .choose .plate.dangerous:not(.selected) {
-  background: var(--danger);
-}
-
-.plate.dangerous:not(.selected) .face {
-  background: #4a1a10;
+  background: #b5594e;
 }
 
 .plate.dangerous:not(.selected) .status {
