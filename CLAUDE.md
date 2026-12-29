@@ -10,8 +10,8 @@ Before you commit a change, decide which kind it is:
 - **Change to the game mechanics**, such as the rules, the balance, or what parts
   and enemies do: add 1 to MAJOR, and set MINOR to 0.  For example, `1.1` becomes
   `2.0`.
-- **Bug fix, or purely cosmetic change to the UI or the styling:** add 1 to MINOR.
-  For example, `1.0` becomes `1.1`.
+- **Bug fix, purely cosmetic change to the UI or the styling, or change to the story
+  or other text:** add 1 to MINOR.  For example, `1.0` becomes `1.1`.
 - **Change that does not affect the game itself**, such as documentation, tests,
   scripts, or a cleanup of the code: keep the version.
 
