@@ -36,6 +36,19 @@ export function h<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
+export function svg<K extends keyof SVGElementTagNameMap>(
+  tag: K,
+  attributes: Record<string, string | number> = {},
+  ...children: SVGElement[]
+): SVGElementTagNameMap[K] {
+  const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [name, value] of Object.entries(attributes)) {
+    node.setAttribute(name, `${value}`);
+  }
+  node.append(...children);
+  return node;
+}
+
 /** Changes text only when needed, because fights update on every frame. */
 export function setText(node: HTMLElement, text: string): void {
   if (node.textContent !== text) {

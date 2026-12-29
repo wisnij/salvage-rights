@@ -30,10 +30,10 @@ import {
 } from "./rules/run.ts";
 import { Stage } from "./scene/stage.ts";
 import { areaIntros, defeatFor, prologue, ticketFor } from "./story.ts";
+import { ChooseScreen } from "./ui/chooseScreen.ts";
 import { h } from "./ui/dom.ts";
 import { FightHud } from "./ui/fightHud.ts";
 import {
-  chooseScreen,
   dialog,
   difficultyScreen,
   encounterScreen,
@@ -106,6 +106,7 @@ class Game {
   private readonly seenTips: Set<string>;
   private run: Run | null = null;
   private battle: Battle | null = null;
+  private choose: ChooseScreen | null = null;
   private selected: StopOption | null = null;
   private previousTime = performance.now();
   private unusedSeconds = 0;
@@ -135,6 +136,7 @@ class Game {
   // Screens
 
   private show(screen: HTMLElement): void {
+    this.choose = null;
     this.ui.replaceChildren(screen);
     this.ui.scrollTop = 0;
     this.measure();
@@ -249,42 +251,40 @@ class Game {
     const run = this.currentRun();
     run.phase = "choose";
     this.save();
-    this.selected = null;
-    this.stage.setEnemy(null);
     this.stage.setPlayer(run.parts);
-    this.stage.setShot("vista");
-    this.drawChoices();
-    // A boss has no alternative, so show it straight away.
-    const [only, other] = run.options;
-    if (only !== undefined && other === undefined) {
-      this.select(only);
+    const option = run.options.find((o) => o === this.selected) ?? run.options[0];
+    if (option === undefined) {
+      throw new Error("There is nowhere to go");
     }
-  }
-
-  private drawChoices(): void {
-    this.show(
-      chooseScreen({
-        run: this.currentRun(),
-        selected: this.selected,
-        onSelect: (option) => this.select(option),
-        onStart: (option) => this.start(option),
-        onWorkshop: () => this.showWorkshop(() => this.showChoices()),
-        onMenu: () => this.showMenu(),
-      }),
-    );
+    this.select(option);
   }
 
   private select(option: StopOption): void {
-    this.sound.click();
     this.selected = option;
     if (option.type === "fight") {
       this.stage.setEnemy(findEnemy(option.enemy), option.parts);
-      this.stage.setShot("meet");
+      // At once, so that the labels are in the right place from the start.
+      this.stage.setShot("meet", true);
     } else {
       this.stage.setEnemy(null);
       this.stage.setShot("vista");
     }
-    this.drawChoices();
+    const choose = new ChooseScreen(
+      this.currentRun(),
+      option,
+      {
+        select: (other) => {
+          this.sound.click();
+          this.select(other);
+        },
+        start: (chosen) => this.start(chosen),
+        openWorkshop: () => this.showWorkshop(() => this.showChoices()),
+        openMenu: () => this.showMenu(),
+      },
+      (part) => this.stage.screenPosition("enemy", part),
+    );
+    this.show(choose.root);
+    this.choose = choose;
   }
 
   private start(option: StopOption): void {
@@ -406,14 +406,18 @@ class Game {
     );
     this.stage.setEnemy(design, fight.enemy.parts);
     this.stage.setShot("fight");
-    const hud = new FightHud(fight, {
-      shoot: (target) => this.shoot(target),
-      select: (weapon) => this.pickWeapon(weapon),
-      evade: () => this.evade(),
-      vent: () => this.vent(),
-      openSwap: () => this.openSwap(),
-      pause: () => this.pause(),
-    });
+    const hud = new FightHud(
+      fight,
+      {
+        shoot: (target) => this.shoot(target),
+        select: (weapon) => this.pickWeapon(weapon),
+        evade: () => this.evade(),
+        vent: () => this.vent(),
+        openSwap: () => this.openSwap(),
+        pause: () => this.pause(),
+      },
+      this.stage,
+    );
     this.battle = {
       option,
       fight,
@@ -621,7 +625,7 @@ class Game {
     battle.ready = battle.ready.filter((weapon) => fight.player.weapons.includes(weapon));
     for (const event of fight.takeEvents()) {
       this.stage.handle(event, fight);
-      battle.hud.handle(event, (side, target) => this.stage.screenPosition(side, target));
+      battle.hud.handle(event);
       this.playSound(event);
     }
     if (fight.winner !== null) {
@@ -740,9 +744,12 @@ class Game {
           this.stepBattle(battle, stepSeconds);
         }
       }
-      battle.hud.update(this.selectedWeapon(battle), shown);
     }
     this.stage.update(shown, this.battle?.fight ?? null);
+    if (this.battle !== null) {
+      this.battle.hud.update(this.selectedWeapon(this.battle), shown);
+    }
+    this.choose?.update();
     requestAnimationFrame((next) => this.onFrame(next));
   }
 }

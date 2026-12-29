@@ -1,11 +1,9 @@
 // The screens between fights, apart from the workshop.
 
-import { areaAt, stopsPerArea } from "../rules/areas.ts";
+import { areaAt } from "../rules/areas.ts";
 import { difficulties, findDifficulty, type DifficultyId } from "../rules/difficulty.ts";
 import { findEncounter, type Choice } from "../rules/encounters.ts";
-import { findEnemy } from "../rules/enemies.ts";
-import { modelOf } from "../rules/parts.ts";
-import { maxSi, reward, type FightOption, type Run, type StopOption } from "../rules/run.ts";
+import type { Run } from "../rules/run.ts";
 import { finale, title } from "../story.ts";
 import { h } from "./dom.ts";
 
@@ -108,99 +106,6 @@ export function storyScreen(
     { class: `screen story ${style}` },
     h("div", { class: "gap" }),
     h("div", { class: "panel" }, heading !== null && h("h2", {}, heading), body, next),
-  );
-}
-
-function progress(run: Run): HTMLElement {
-  const dots = Array.from({ length: stopsPerArea }, (_, i) =>
-    h("span", {
-      class: `dot ${i < run.stop ? "done" : i === run.stop ? "here" : ""} ${i === stopsPerArea - 1 ? "boss" : ""}`,
-    }),
-  );
-  return h(
-    "div",
-    { class: "progress", label: `Stop ${run.stop + 1} of ${stopsPerArea}` },
-    ...dots,
-  );
-}
-
-function fightCard(run: Run, option: FightOption, open: boolean, onPick: () => void, onStart: () => void): HTMLElement {
-  const enemy = findEnemy(option.enemy);
-  const rank = { normal: null, elite: "Dangerous", boss: "Boss" }[enemy.rank];
-  const parts = option.parts.map((part) => {
-    const model = modelOf(part);
-    return h("span", { class: model.kind === "weapon" ? "chip gun" : "chip" }, model.shortName);
-  });
-  return h(
-    "div",
-    { class: `card ${enemy.rank} ${open ? "open" : ""}` },
-    h(
-      "button",
-      { class: "card-top", onclick: onPick },
-      h("span", { class: "card-title" }, enemy.name),
-      rank !== null && h("span", { class: "rank" }, rank),
-      h("span", { class: "card-fact" }, `${option.si} SI, ${reward(run, enemy)} scrap`),
-    ),
-    h("div", { class: "chips" }, ...parts),
-    open && h("p", { class: "description" }, enemy.description),
-    open && findDifficulty(run.difficulty).hints && h("p", {}, enemy.hint),
-    open && h("button", { class: "primary", onclick: onStart }, "Fight"),
-  );
-}
-
-export function chooseScreen(options: {
-  run: Run;
-  selected: StopOption | null;
-  onSelect: (option: StopOption) => void;
-  onStart: (option: StopOption) => void;
-  onWorkshop: () => void;
-  onMenu: () => void;
-}): HTMLElement {
-  const { run, selected } = options;
-  const area = areaAt(run.area);
-  const cards = run.options.map((option) => {
-    const pick = () => options.onSelect(option);
-    const start = () => options.onStart(option);
-    if (option.type === "fight") {
-      return fightCard(run, option, option === selected, pick, start);
-    }
-    const encounter = findEncounter(option.encounter);
-    const open = option === selected;
-    return h(
-      "div",
-      { class: `card encounter ${open ? "open" : ""}` },
-      h(
-        "button",
-        { class: "card-top", onclick: pick },
-        h("span", { class: "card-title" }, encounter.title),
-        h("span", { class: "card-fact" }, "No fight"),
-      ),
-      open && h("p", { class: "description" }, "Something else is out here."),
-      open && h("button", { class: "primary", onclick: start }, "Take a look"),
-    );
-  });
-  return h(
-    "div",
-    { class: "screen choose" },
-    h(
-      "div",
-      { class: "panel area-panel" },
-      h("div", { class: "row" }, h("h2", {}, area.name), h("button", { class: "small", onclick: options.onMenu }, "Menu")),
-      progress(run),
-      area.rule !== null && h("p", { class: "rule" }, area.rule),
-    ),
-    h("div", { class: "gap" }),
-    h(
-      "div",
-      { class: "panel choices" },
-      h(
-        "div",
-        { class: "row" },
-        h("h3", {}, "Where next?"),
-        h("button", { class: "small", onclick: options.onWorkshop }, `Workshop, ${Math.ceil(run.si)}/${maxSi(run)} SI`),
-      ),
-      ...cards,
-    ),
   );
 }
 

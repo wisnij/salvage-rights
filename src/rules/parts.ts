@@ -663,6 +663,9 @@ export function partCondition(part: Part): number {
 }
 
 /** True if a part still works, but a hit or two would destroy it. */
+/** A component, or a robot, is in danger at this share of what it can take. */
+export const failingAt = 0.4;
+
 export function isFailing(part: Part): boolean {
-  return isWorking(part) && partCondition(part) <= 0.4;
+  return isWorking(part) && partCondition(part) <= failingAt;
 }

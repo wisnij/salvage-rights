@@ -18,8 +18,9 @@ import {
   type Target,
   type Weapon,
 } from "../rules/fight.ts";
-import { isFailing, isWorking, kindNames, modelOf, partCondition, type Part } from "../rules/parts.ts";
-import { Bar, h, setText } from "./dom.ts";
+import { failingAt, isFailing, isWorking, kindNames, modelOf, partCondition, type Part } from "../rules/parts.ts";
+import type { Point } from "../scene/stage.ts";
+import { Bar, h, setText, svg } from "./dom.ts";
 
 export interface HudActions {
   shoot(target: Target): void;
@@ -28,6 +29,12 @@ export interface HudActions {
   vent(): void;
   openSwap(): void;
   pause(): void;
+}
+
+/** Where things in the scene are on the screen. */
+export interface View {
+  screenPosition(side: Side, target: Target): Point;
+  enemyMuzzle(weapon: Weapon): Point;
 }
 
 type Zone = "cool" | "slow" | "burn" | "shutdown";
@@ -49,113 +56,150 @@ const zoneWarnings: Record<Zone, string> = {
   shutdown: "Shuts down",
 };
 
-/** SI, shield, and heat for one robot. */
-class Vitals {
-  readonly root: HTMLElement;
-  private readonly si = new Bar("si");
-  private readonly lag = h("div", { class: "lag" });
-  private readonly shield = h("div", { class: "shield-fill" });
-  private readonly siText = h("span", { class: "value" });
-  private readonly heat = new Bar("heat");
-  private readonly preview = h("div", { class: "preview" });
-  private readonly heatText = h("span", { class: "value" });
-  private lagged = 1;
+function heatText(fighter: Fighter): string {
+  if (fighter.shutdown) {
+    return "Shut down";
+  }
+  if (fighter.ventLeft > 0) {
+    return "Venting";
+  }
+  return { cool: "Heat", slow: "Slowed", burn: "Burning", shutdown: "Shut down" }[heatZone(fighter.heat)];
+}
 
-  constructor(label: string) {
-    this.si.root.prepend(this.lag);
-    this.si.root.append(this.shield);
-    this.heat.root.prepend(this.preview);
-    for (const at of [rules.hotAt, rules.overheatAt]) {
-      const mark = h("div", { class: "mark" });
-      mark.style.left = `${at}%`;
-      this.heat.root.append(mark);
-    }
+interface GaugeShape {
+  height: number;
+  /** Paths from the outer edge, where the value is zero, to the center. */
+  si: string;
+  heat: string;
+  /** Lines across the heat bar, where it gets worse. */
+  marks: string;
+}
+
+// Both shapes are 360 wide and have bars of the same length and thickness, so
+// that the two robots are easy to compare.
+const straight: GaugeShape = {
+  height: 14,
+  si: "M8 7H172",
+  heat: "M352 7H188",
+  marks: "M270 0V14M221 0V14",
+};
+const curved: GaugeShape = {
+  height: 46,
+  si: "M8 40Q90 12 172 10",
+  heat: "M352 40Q270 12 188 10",
+  marks: "M271 9V27M221 3V21",
+};
+
+/** SI and heat for one robot, side by side. */
+class Gauges {
+  readonly root: HTMLElement;
+  private readonly si: SVGPathElement;
+  private readonly heat: SVGPathElement;
+  private readonly preview: SVGPathElement;
+  private readonly siText = h("span");
+  private readonly shieldText = h("span", { class: "shield" });
+  private readonly heatText = h("span");
+
+  constructor(shape: GaugeShape, name: string) {
+    // With this path length, the length of a dash is a percentage.
+    const fill = (type: string, d: string) => svg("path", { class: type, d, pathLength: 100 });
+    this.si = fill("si-fill", shape.si);
+    this.heat = fill("heat-fill", shape.heat);
+    this.preview = fill("preview", shape.heat);
     this.root = h(
       "div",
-      { class: "vitals" },
-      h("div", {}, h("div", { class: "label" }, label, this.siText), this.si.root),
-      h("div", {}, h("div", { class: "label" }, "Heat", this.heatText), this.heat.root),
+      { class: `gauges ${name}` },
+      svg(
+        "svg",
+        { viewBox: `0 0 360 ${shape.height}`, "aria-hidden": "true" },
+        svg("path", { class: "track", d: shape.si + shape.heat }),
+        this.si,
+        this.preview,
+        this.heat,
+        svg("path", { class: "marks", d: shape.marks }),
+      ),
+      h("div", { class: "readings" }, h("div", { class: "si-text" }, this.siText, this.shieldText), this.heatText),
     );
   }
 
   update(fighter: Fighter, previewHeat: number | null): void {
-    const fraction = fighter.si / fighter.maxSi;
-    this.lagged = Math.max(fraction, this.lagged - 0.006);
-    this.si.set(fraction);
-    this.lag.style.transform = `scaleX(${this.lagged.toFixed(3)})`;
-    this.shield.style.transform = `scaleX(${Math.min(1, fighter.shield / fighter.maxSi).toFixed(3)})`;
-    setText(this.siText, `${Math.ceil(fighter.si)}`);
-
-    this.heat.set(fighter.heat / rules.maxHeat);
-    const zone = heatZone(fighter.heat);
-    this.heat.root.dataset.zone = fighter.shutdown ? "shutdown" : zone;
-    let text = "";
-    if (fighter.shutdown) {
-      text = "Shut down";
-    } else if (fighter.ventLeft > 0) {
-      text = "Venting";
-    } else if (zone === "burn") {
-      text = "Burning";
-    } else if (zone === "slow") {
-      text = "Slowed";
-    }
-    setText(this.heatText, text);
-    const reach = previewHeat === null ? 0 : Math.min(1, previewHeat / rules.maxHeat);
-    this.preview.style.transform = `scaleX(${reach.toFixed(3)})`;
-    this.preview.dataset.zone = previewHeat === null ? "cool" : heatZone(previewHeat);
+    const show = (path: SVGPathElement, share: number) => {
+      const percent = Math.max(0, Math.min(100, share * 100));
+      path.style.strokeDasharray = `${percent.toFixed(1)} 200`;
+      // Some browsers draw a dot for a dash without length.
+      path.style.visibility = percent > 0 ? "" : "hidden";
+    };
+    const share = fighter.si / fighter.maxSi;
+    show(this.si, share);
+    show(this.heat, fighter.heat / rules.maxHeat);
+    show(this.preview, (previewHeat ?? 0) / rules.maxHeat);
+    this.root.classList.toggle("low", share <= failingAt);
+    this.root.dataset.zone = fighter.shutdown ? "shutdown" : heatZone(fighter.heat);
+    this.preview.dataset.zone = heatZone(previewHeat ?? 0);
+    setText(this.siText, `SI ${Math.ceil(fighter.si)}`);
+    setText(this.shieldText, fighter.shield > 0 ? ` +${Math.ceil(fighter.shield)}` : "");
+    setText(this.heatText, heatText(fighter));
   }
 }
 
 /** A button for one thing that the player can shoot at. */
 class TargetButton {
   readonly root: HTMLButtonElement;
-  private readonly durability: Bar | null = null;
-  private readonly charge: Bar | null = null;
-  private readonly part: Part | null;
+  readonly part: Part | null;
+  private readonly durability = new Bar("durability");
+  private readonly charge = new Bar("face");
   private readonly weapon: Weapon | undefined;
 
   constructor(part: Part | null, enemy: Fighter, onClick: () => void) {
     this.part = part;
     this.weapon = enemy.weapons.find((w) => part !== null && w.part === part);
-    this.root = h("button", { class: "target", onclick: onClick });
-    if (part === null) {
-      this.root.append(h("span", { class: "name" }, "Frame"));
-      this.root.classList.add("frame");
-      return;
+    this.root = h(
+      "button",
+      { class: "target", onclick: onClick },
+      this.charge.root,
+      h("span", { class: "name" }, part === null ? "Frame" : modelOf(part).shortName),
+      this.durability.root,
+    );
+    if (part !== null) {
+      const model = modelOf(part);
+      this.root.setAttribute("aria-label", `${model.name}, ${kindNames[model.kind]}`);
     }
-    const model = modelOf(part);
-    this.durability = new Bar("durability");
-    this.root.append(h("span", { class: "name" }, model.shortName), this.durability.root);
-    this.root.setAttribute("aria-label", `${model.name}, ${kindNames[model.kind]}`);
-    if (this.weapon !== undefined) {
-      this.charge = new Bar("charge");
-      this.root.append(this.charge.root);
-    } else {
-      this.root.append(h("span", { class: "kind" }, kindNames[model.kind]));
-    }
+    this.charge.set(0);
   }
 
   update(enemy: Fighter, armed: boolean): void {
     const { part, weapon } = this;
     const working = part === null || isWorking(part);
     this.root.disabled = !armed || !working;
+    this.durability.set(part === null ? enemy.si / enemy.maxSi : partCondition(part));
     if (part === null) {
       return;
     }
     this.root.classList.toggle("lost", !working);
     this.root.classList.toggle("offline", working && !isOnline(enemy, part));
     this.root.classList.toggle("aiming", weapon !== undefined && weapon.aim !== null);
-    this.durability?.set(partCondition(part));
     if (weapon !== undefined) {
-      this.charge?.set(weapon.charge);
+      this.charge.set(weapon.charge);
     }
+  }
+}
+
+/**
+ * Arranges the targets like a body.  Each kind of component is always in the
+ * same place, so that the player can learn it.
+ */
+function placeTargets(targets: TargetButton[]): void {
+  let weapons = 0;
+  for (const { part, root } of targets) {
+    const kind = part === null ? "frame" : modelOf(part).kind;
+    root.dataset.place = kind === "weapon" ? `weapon${(weapons += 1)}` : kind;
   }
 }
 
 class WeaponButton {
   readonly root: HTMLButtonElement;
   readonly weapon: Weapon;
-  private readonly charge = new Bar("charge");
+  private readonly charge = new Bar("face");
   private readonly durability = new Bar("durability");
   private readonly status = h("span", { class: "status" });
 
@@ -163,15 +207,14 @@ class WeaponButton {
     this.weapon = weapon;
     this.root = h(
       "button",
-      { class: "weapon", onclick: onClick },
-      h("span", { class: "name" }, weapon.model.shortName),
+      { class: "plate", onclick: onClick },
       this.charge.root,
+      h("span", { class: "name" }, weapon.model.shortName),
       this.status,
+      this.durability.root,
     );
-    this.root.dataset.type = weapon.model.damageType;
-    if (weapon.part !== null) {
-      this.root.append(this.durability.root);
-    }
+    // The fist cannot be damaged, but its text lines up with the others.
+    this.durability.root.classList.toggle("none", weapon.part === null);
   }
 
   update(fighter: Fighter, selected: boolean): void {
@@ -179,6 +222,7 @@ class WeaponButton {
     const ready = canFire(fighter, weapon);
     const zone = heatZone(fighter.heat + shotHeat(fighter, weapon));
     this.root.disabled = !ready;
+    this.root.classList.toggle("ready", ready);
     this.root.classList.toggle("selected", selected);
     this.root.classList.toggle("lost", weapon.part !== null && !isWorking(weapon.part));
     this.root.dataset.zone = ready ? zone : "cool";
@@ -206,8 +250,8 @@ class ActionButton {
   private readonly text: HTMLElement;
 
   constructor(name: string, onClick: () => void) {
-    this.text = h("span", { class: "name" }, name);
-    this.root = h("button", { class: "action", onclick: onClick }, this.text, this.bar.root);
+    this.text = h("span", {}, name);
+    this.root = h("button", { class: `wing ${name.toLowerCase()}`, onclick: onClick }, this.text, this.bar.root);
   }
 
   update(text: string, usable: boolean, progress: number, urgent = false): void {
@@ -220,19 +264,19 @@ class ActionButton {
 
 export class FightHud {
   readonly root: HTMLElement;
-  readonly top: HTMLElement;
-  readonly bottom: HTMLElement;
   private readonly fight: Fight;
   private readonly actions: HudActions;
-  private readonly enemyVitals: Vitals;
-  private readonly playerVitals = new Vitals("Your SI");
+  private readonly view: View;
+  private readonly enemyGauges = new Gauges(straight, "enemy");
+  private readonly playerGauges = new Gauges(curved, "player");
   private readonly armor = h("span", { class: "armor" });
-  private readonly intent = h("div", { class: "intent" });
-  private readonly intentText = h("span");
-  private readonly intentBar = new Bar("aim");
+  private readonly aimLine = svg("path", { class: "aim-line" });
+  private readonly notice = h("div", { class: "notice" });
+  private readonly noticeText = h("span");
+  private readonly noticeBar = new Bar("aim");
   private readonly targetGrid = h("div", { class: "targets" });
   private readonly partRow = h("div", { class: "own-parts" });
-  private readonly weaponRow = h("div", { class: "weapons" });
+  private readonly weaponRow = h("div", { class: "plates" });
   private readonly floats = h("div", { class: "floats" });
   private readonly evade: ActionButton;
   private readonly vent: ActionButton;
@@ -243,42 +287,41 @@ export class FightHud {
   private storm = 0;
   private lastFloat = { text: "", time: 0 };
 
-  constructor(fight: Fight, actions: HudActions) {
+  constructor(fight: Fight, actions: HudActions, view: View) {
     this.fight = fight;
     this.actions = actions;
-    this.enemyVitals = new Vitals("SI");
-    this.intent.append(this.intentText, this.intentBar.root);
+    this.view = view;
+    this.notice.append(this.noticeText, this.noticeBar.root);
     this.evade = new ActionButton("Evade", actions.evade);
     this.vent = new ActionButton("Vent", actions.vent);
     this.swap = new ActionButton("Swap", actions.openSwap);
-    this.top = h(
-      "div",
-      { class: "panel enemy-panel" },
-      h(
-        "div",
-        { class: "row" },
-        h("h2", {}, fight.enemy.name),
-        this.armor,
-        h("button", { class: "small", onclick: actions.pause }, "Pause"),
-      ),
-      this.enemyVitals.root,
-    );
-    this.bottom = h(
-      "div",
-      { class: "panel player-panel" },
-      this.targetGrid,
-      this.playerVitals.root,
-      this.partRow,
-      this.weaponRow,
-      h("div", { class: "actions" }, this.evade.root, this.vent.root, this.swap.root),
-    );
     this.root = h(
       "div",
-      { class: "fight-hud" },
-      this.top,
-      this.intent,
+      { class: "visor fight-hud" },
+      svg("svg", { class: "lines", "aria-hidden": "true" }, this.aimLine),
+      h(
+        "div",
+        { class: "visor-top" },
+        h(
+          "div",
+          { class: "row" },
+          h("h2", {}, fight.enemy.name),
+          this.armor,
+          h("button", { class: "corner", onclick: actions.pause }, "Pause"),
+        ),
+        this.enemyGauges.root,
+      ),
       h("div", { class: "gap" }),
-      this.bottom,
+      h(
+        "div",
+        { class: "visor-bottom" },
+        this.notice,
+        this.targetGrid,
+        this.playerGauges.root,
+        this.partRow,
+        this.weaponRow,
+        h("div", { class: "wings" }, this.evade.root, this.swap.root, this.vent.root),
+      ),
       this.floats,
     );
     this.rebuild();
@@ -290,6 +333,7 @@ export class FightHud {
     this.targets = [null, ...enemy.parts].map(
       (part) => new TargetButton(part, enemy, () => this.actions.shoot(part ?? "frame")),
     );
+    placeTargets(this.targets);
     this.targetGrid.replaceChildren(...this.targets.map((t) => t.root));
     this.weapons = player.weapons.map(
       (weapon) => new WeaponButton(weapon, () => this.actions.select(weapon)),
@@ -305,10 +349,11 @@ export class FightHud {
     this.partRow.replaceChildren(...this.ownParts.map((p) => p.root));
   }
 
+  /** Updates everything.  The scene must be up to date, for the aiming line. */
   update(selected: Weapon | null, seconds: number): void {
     const { player, enemy, winner } = this.fight;
-    this.enemyVitals.update(enemy, null);
-    this.playerVitals.update(
+    this.enemyGauges.update(enemy, null);
+    this.playerGauges.update(
       player,
       selected === null ? null : player.heat + shotHeat(player, selected),
     );
@@ -331,19 +376,27 @@ export class FightHud {
     const next = enemy.weapons
       .filter((w) => w.aim !== null)
       .sort((a, b) => a.aim!.secondsLeft - b.aim!.secondsLeft)[0];
-    const aim = next?.aim ?? null;
+    const aim = winner === null ? (next?.aim ?? null) : null;
     this.storm = Math.max(0, this.storm - seconds);
-    this.intent.classList.toggle("visible", winner === null && (aim !== null || this.storm > 0));
-    this.intent.classList.toggle("storm", aim === null);
+    this.notice.classList.toggle("visible", winner === null && (aim !== null || this.storm > 0));
+    this.notice.classList.toggle("storm", aim === null);
+    let line = "";
     if (next !== undefined && aim !== null) {
       const at = aim.target === "frame" ? "frame" : modelOf(aim.target).shortName.toLowerCase();
-      setText(this.intentText, `${next.model.shortName} is aiming at your ${at}`);
-      this.intentBar.set(1 - aim.secondsLeft / aim.totalSeconds);
+      const progress = 1 - aim.secondsLeft / aim.totalSeconds;
+      setText(this.noticeText, `${next.model.shortName} is aiming at your ${at}`);
+      this.noticeBar.set(progress);
+      const from = this.view.enemyMuzzle(next);
+      const to = this.view.screenPosition("player", aim.target);
+      const x = from.x + (to.x - from.x) * progress;
+      const y = from.y + (to.y - from.y) * progress;
+      line = `M${from.x.toFixed(1)} ${from.y.toFixed(1)}L${x.toFixed(1)} ${y.toFixed(1)}`;
     } else if (this.storm > 0) {
       const target = player.heat >= enemy.heat ? "you" : enemy.name;
-      setText(this.intentText, `Lightning will strike ${target}`);
-      this.intentBar.set(1 - this.storm / 3);
+      setText(this.noticeText, `Lightning will strike ${target}`);
+      this.noticeBar.set(1 - this.storm / 3);
     }
+    this.aimLine.setAttribute("d", line);
 
     const legs = legsOf(player);
     this.evade.update(
@@ -362,12 +415,12 @@ export class FightHud {
     this.swap.update(
       swap === null ? "Swap" : "Swapping",
       winner === null && swap === null && player.spares.some(isWorking),
-      swap === null ? 1 : 1 - swap.secondsLeft / rules.swapSeconds,
+      swap === null ? 0 : 1 - swap.secondsLeft / rules.swapSeconds,
     );
   }
 
   /** Shows a short text that rises from a point on the screen. */
-  float(at: { x: number; y: number }, text: string, kind: string): void {
+  float(at: Point, text: string, kind: string): void {
     // A burst that misses only needs to say so once.
     const now = performance.now();
     if (text === this.lastFloat.text && kind === "miss" && now - this.lastFloat.time < 400) {
@@ -381,7 +434,8 @@ export class FightHud {
     setTimeout(() => node.remove(), 1000);
   }
 
-  handle(event: FightEvent, locate: (side: Side, target: Target) => { x: number; y: number }): void {
+  handle(event: FightEvent): void {
+    const locate = (side: Side, target: Target) => this.view.screenPosition(side, target);
     switch (event.type) {
       case "hit": {
         const side = event.side === "player" ? "enemy" : "player";

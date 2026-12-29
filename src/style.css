@@ -1,3 +1,17 @@
+@font-face {
+  font-family: B612;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/b612-regular.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: B612;
+  font-weight: 700;
+  font-display: swap;
+  src: url("./fonts/b612-bold.woff2") format("woff2");
+}
+
 :root {
   color-scheme: dark;
   --panel: rgb(27 26 25 / 88%);
@@ -9,10 +23,13 @@
   --si: #8fce7e;
   --shield: #7ad8ff;
   --durability: #b9c7d2;
-  --charge: #f2b63c;
   --heat: #f0813a;
   --danger: #ff5a45;
   --good: #a6efa0;
+  --ink: #eafffb;
+  --ink-soft: #cfe3df;
+  --glass: #06262e;
+  --glass-bright: #083a45;
 }
 
 * {
@@ -98,7 +115,7 @@ a:focus-visible {
 /* Layout shared by every screen */
 
 .screen,
-.fight-hud {
+.visor {
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -193,14 +210,13 @@ a.quiet {
   background: rgb(0 0 0 / 55%);
 }
 
-.bar > div:not(.mark) {
+.bar > div {
   position: absolute;
   inset: 0;
   transform-origin: left;
 }
 
-.si,
-.heat {
+.si {
   height: 11px;
 }
 
@@ -208,49 +224,12 @@ a.quiet {
   background: var(--si);
 }
 
-.si .lag {
-  background: #f3e3b0;
-}
-
-.si .shield-fill {
-  background: var(--shield);
-  opacity: 0.85;
-}
-
-.heat .fill {
-  background: var(--heat);
-}
-
-.heat[data-zone="burn"] .fill,
-.heat[data-zone="shutdown"] .fill {
-  background: var(--danger);
-}
-
-.heat .preview {
-  background: #f7cfa8;
-}
-
-.heat .preview[data-zone="burn"],
-.heat .preview[data-zone="shutdown"] {
-  background: repeating-linear-gradient(115deg, #ffd0c6 0 5px, var(--danger) 5px 9px);
-}
-
-.mark {
-  position: absolute;
-  top: 0;
-  z-index: 1;
-  width: 2px;
-  height: 100%;
-  background: var(--text);
-}
-
 .durability .fill {
   background: var(--durability);
 }
 
-.charge .fill,
 .cooldown .fill {
-  background: var(--charge);
+  background: var(--action);
 }
 
 .aim .fill {
@@ -340,7 +319,7 @@ dd {
   text-align: right;
 }
 
-/* Choosing a stop */
+/* Progress, and short facts */
 
 .progress {
   display: flex;
@@ -367,59 +346,6 @@ dd {
   background: var(--action);
 }
 
-.rule {
-  color: #f7cfa8;
-}
-
-.choices {
-  max-height: 62vh;
-  overflow-y: auto;
-}
-
-.card {
-  padding: 10px 12px;
-  border-radius: 8px;
-  background: var(--raised);
-}
-
-.card.open {
-  display: grid;
-  gap: 8px;
-  box-shadow: inset 0 0 0 2px var(--action);
-}
-
-.card-top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 8px;
-  width: 100%;
-  min-height: 30px;
-  padding: 0;
-  background: none;
-  text-align: left;
-}
-
-.card-title {
-  font-size: 17px;
-  font-weight: 650;
-}
-
-.rank {
-  color: #ff9c8b;
-  font-size: 14px;
-}
-
-.card-fact {
-  margin-left: auto;
-  color: var(--muted);
-  font-size: 14px;
-}
-
-.description {
-  color: var(--muted);
-}
-
 .chips {
   display: flex;
   flex-wrap: wrap;
@@ -432,11 +358,6 @@ dd {
   background: rgb(0 0 0 / 32%);
   color: #ddd6ca;
   font-size: 13px;
-}
-
-.chip.gun {
-  background: #6a3a22;
-  color: #fff;
 }
 
 /* Workshop */
@@ -588,125 +509,607 @@ dd {
   color: var(--muted);
 }
 
-/* Fights */
+/* The visor: the screens for choosing a stop and for fights */
 
-.fight-hud {
-  gap: 6px;
-}
-
-.enemy-panel,
-.player-panel {
-  gap: 7px;
-  padding: 8px 10px 10px;
-}
-
-.enemy-panel .small {
-  min-height: 34px;
-}
-
-.armor {
-  color: var(--muted);
-  font-size: 14px;
-}
-
-.vitals {
-  display: grid;
-  grid-template-columns: 3fr 2fr;
-  gap: 10px;
-}
-
-.intent {
-  display: grid;
-  gap: 4px;
-  align-self: center;
-  min-width: 230px;
-  padding: 6px 12px 8px;
-  border-radius: 8px;
-  background: rgb(84 20 12 / 90%);
-  font-size: 15px;
-  font-weight: 650;
-  text-align: center;
-  visibility: hidden;
-}
-
-.intent.visible {
-  visibility: visible;
-}
-
-.intent.storm {
-  background: rgb(18 58 82 / 92%);
-}
-
-.targets {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 5px;
-}
-
-.target,
-.weapon,
-.action {
+.visor {
   position: relative;
-  min-width: 0;
-  border-radius: 7px;
-  background: var(--raised);
+  color: var(--ink);
+  font-family: B612, system-ui, sans-serif;
+  line-height: 1.2;
 }
 
-.target {
+/* Darkens the scene behind the controls. */
+.visor::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background: linear-gradient(#041218cc, #04121866 11%, #0000 20%, #0000 48%, #041218d9 80%);
+}
+
+.visor > * {
+  position: relative;
+}
+
+.visor > .lines,
+.visor > .floats {
+  position: fixed;
+}
+
+.lines {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.lines path {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.2;
+  opacity: 0.7;
+}
+
+.lines circle {
+  fill: var(--ink);
+  opacity: 0.85;
+}
+
+.lines .aim-line {
+  stroke: var(--danger);
+  stroke-width: 4;
+  stroke-dasharray: 9 6;
+  opacity: 1;
+}
+
+.visor-top,
+.visor-bottom {
   display: grid;
-  gap: 4px;
-  align-content: center;
-  min-height: 46px;
-  padding: 5px 7px;
-  font-size: 13px;
-  line-height: 1.15;
-  text-align: left;
+  gap: 7px;
+  text-shadow: 0 0 4px #041218;
 }
 
-.target .name,
-.weapon .name {
-  overflow: hidden;
+.visor-top h2 {
+  flex: none;
+  font-size: 18px;
+}
+
+.corner {
+  min-width: 56px;
+  min-height: 44px;
+  margin: -6px 0 -6px auto;
+  padding: 0 4px 0 12px;
+  background: none;
+  color: var(--ink);
+  font-size: 14px;
+  text-align: right;
+}
+
+/* Slanted buttons for weapons and stops.  Yellow means ready. */
+
+.plates {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+
+.plate {
+  --cut: polygon(11px 0, 100% 0, calc(100% - 11px) 100%, 0 100%);
+  position: relative;
+  display: grid;
+  align-content: center;
+  height: 62px;
+  margin-left: -6px;
+  padding: 0 14px 0 17px;
+  clip-path: var(--cut);
+  background: #3e4f54;
+  color: var(--ink);
+  font-size: 15px;
+  text-align: left;
   white-space: nowrap;
 }
 
-.target.frame {
-  font-size: 15px;
-  font-weight: 650;
-  text-align: center;
+.plate:first-child {
+  --cut: polygon(0 0, 100% 0, calc(100% - 11px) 100%, 0 100%);
+  margin-left: 0;
+  padding-left: 12px;
 }
 
-.target .kind {
-  color: var(--muted);
-  font-size: 11px;
-  line-height: 0.9;
+.plate:last-child {
+  --cut: polygon(11px 0, 100% 0, 100% 100%, 0 100%);
+  padding-right: 9px;
 }
 
-.armed .target:not(:disabled) {
-  box-shadow: inset 0 0 0 1.5px var(--action);
+.plate > *,
+.target > * {
+  position: relative;
 }
 
-.armed .target:not(:disabled):active {
+/* The inside of a button.  The rest of the button is its edge. */
+.bar.face {
+  position: absolute;
+  inset: 2px;
+  height: auto;
+  border-radius: 0;
+  clip-path: var(--cut);
+  background: var(--glass);
+}
+
+.plate .fill {
+  background: #5e4818;
+}
+
+.plate .status {
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+
+.visor .durability {
+  height: 4px;
+  margin-top: 5px;
+  border-radius: 0;
+  background: #eafffb33;
+}
+
+.visor .durability .fill {
+  background: var(--durability);
+}
+
+.durability.none {
+  visibility: hidden;
+}
+
+.plate.ready {
   background: var(--action);
+}
+
+.plate.ready .face .fill {
+  background: #7a5914;
+}
+
+.plate[data-zone="slow"] .status {
+  color: #ffc48f;
+}
+
+.plate[data-zone="burn"] .status,
+.plate[data-zone="shutdown"] .status {
+  color: #ffab9d;
+  font-weight: 700;
+}
+
+.plate.selected,
+.plate.selected .status {
   color: #241a05;
+  font-weight: 700;
+  text-shadow: none;
 }
 
-.target.aiming,
-.armed .target.aiming:not(:disabled) {
-  background: #7c2a1f;
-  box-shadow: inset 0 0 0 2px var(--danger);
+.plate.selected .face,
+.plate.selected .face .fill {
+  background: var(--action);
 }
 
-.target.lost,
-.weapon.lost {
-  background: none;
-  box-shadow: inset 0 0 0 1px var(--line);
-  color: var(--muted);
+.plate.selected[data-zone="burn"],
+.plate.selected[data-zone="shutdown"] {
+  --action: #ff7a5c;
 }
 
-.target.lost .name,
-.weapon.lost .name,
+.plate.selected .durability {
+  background: #241a0540;
+}
+
+.plate.selected .durability .fill {
+  background: #241a05;
+}
+
+.plate.lost {
+  opacity: 0.45;
+}
+
+.lost .name,
 .own-part.lost span {
   text-decoration: line-through;
+}
+
+.wings {
+  display: grid;
+  grid-template-columns: 1fr 76px 1fr;
+  gap: 6px;
+}
+
+.wing {
+  position: relative;
+  display: grid;
+  align-content: center;
+  height: 50px;
+  padding: 0;
+  overflow: hidden;
+  background: #063640d9;
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.wing.evade {
+  border-radius: 0 0 0 22px;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 16px) 100%, 0 100%);
+}
+
+.wing.vent {
+  border-radius: 0 0 22px 0;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 16px 100%);
+}
+
+.wing.swap {
+  background: none;
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.wing:disabled {
+  opacity: 0.5;
+}
+
+.wing .status {
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.wing .bar {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 4px;
+  border-radius: 0;
+  background: none;
+}
+
+.wing.urgent {
+  background: var(--action);
+  color: #241a05;
+  text-shadow: none;
+}
+
+.fight-hud .evade.urgent {
+  animation: urgent 0.12s ease-in-out infinite alternate;
+}
+
+@keyframes urgent {
+  to {
+    background: #ffe7ad;
+  }
+}
+
+/* Choosing a stop */
+
+.choose > .gap {
+  display: flex;
+  justify-content: space-between;
+}
+
+.callouts {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+}
+
+.callout {
+  display: grid;
+  min-width: 78px;
+  padding: 4px 9px 5px;
+  border-right: 3px solid var(--ink);
+  background: #041a20c8;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.callouts.right .callout {
+  border-right: 0;
+  border-left: 3px solid var(--ink);
+}
+
+.callout .kind {
+  color: #a9c4bf;
+  font-size: 12px;
+}
+
+.callout.weapon,
+.callouts.right .callout.weapon {
+  border-color: var(--danger);
+  background: #4a1a10d8;
+}
+
+.callout.weapon .kind {
+  color: #ffb9a8;
+}
+
+.rule {
+  color: #ffd9b8;
+  font-size: 13px;
+}
+
+.stop-details {
+  display: grid;
+  gap: 4px;
+  color: var(--ink-soft);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.stop-details .row {
+  align-items: baseline;
+}
+
+.stop-details h3 {
+  color: var(--ink);
+  font-size: 20px;
+  line-height: 1.2;
+}
+
+.rank {
+  margin-left: 10px;
+  color: #ff9c8b;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.hint {
+  color: var(--ink);
+}
+
+.choose .plate {
+  height: 52px;
+}
+
+.choose .plate:not(.selected) {
+  background: #7d9294;
+}
+
+.plate .long {
+  font-size: 13px;
+  white-space: normal;
+}
+
+.choose .wings {
+  grid-template-columns: 1fr 1fr;
+}
+
+/* Fights */
+
+.armor {
+  font-size: 13px;
+}
+
+.gauges {
+  position: relative;
+}
+
+.gauges svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+  fill: none;
+}
+
+.gauges path {
+  stroke-width: 8;
+}
+
+.gauges .track {
+  stroke: #eafffb38;
+}
+
+.gauges .si-fill {
+  stroke: var(--ink);
+}
+
+.gauges .heat-fill {
+  stroke: var(--heat);
+}
+
+.gauges .preview {
+  stroke: #f7cfa8;
+}
+
+.gauges[data-zone="burn"] .heat-fill,
+.gauges[data-zone="shutdown"] .heat-fill,
+.gauges .preview[data-zone="burn"],
+.gauges .preview[data-zone="shutdown"] {
+  stroke: var(--danger);
+}
+
+.gauges .preview[data-zone="burn"],
+.gauges .preview[data-zone="shutdown"] {
+  opacity: 0.6;
+}
+
+.gauges .marks {
+  stroke: #fff;
+  stroke-width: 2;
+}
+
+.readings {
+  display: flex;
+  justify-content: space-between;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.readings .shield {
+  color: var(--shield);
+}
+
+.enemy {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
+}
+
+.enemy .readings {
+  padding: 0 2.2%;
+  font-size: 14px;
+}
+
+/* In the hollow under the curve. */
+.player .readings {
+  position: absolute;
+  right: 17%;
+  bottom: -4px;
+  left: 17%;
+  font-size: 16px;
+}
+
+/* The robot of the player is close to defeat */
+.player.low .si-fill {
+  stroke: var(--danger);
+  animation: failing 0.35s ease-in-out infinite alternate;
+}
+
+.player.low .si-text {
+  color: #ff9c8b;
+}
+
+.notice {
+  display: grid;
+  gap: 4px;
+  justify-self: center;
+  min-width: 200px;
+  color: #fff;
+  font-size: 15px;
+  text-align: center;
+  text-shadow: 0 0 6px #000, 0 0 3px var(--danger);
+  visibility: hidden;
+}
+
+.notice.visible {
+  visibility: visible;
+}
+
+.notice .bar {
+  height: 3px;
+}
+
+.notice.storm {
+  text-shadow: 0 0 6px #000, 0 0 3px var(--shield);
+}
+
+.notice.storm .fill {
+  background: var(--shield);
+}
+
+/* The enemy, as a simple figure.  Rows without any component take no space. */
+.targets {
+  display: grid;
+  grid-template:
+    "module sensors weapon3"
+    "weapon1 frame weapon2"
+    "generator legs radiator" / 1fr 1.08fr 1fr;
+  gap: 4px;
+}
+
+.target {
+  --cut: none;
+  position: relative;
+  display: grid;
+  align-content: center;
+  min-width: 0;
+  height: 44px;
+  padding: 0 14px;
+  clip-path: var(--cut);
+  background: #3e4f54;
+  color: var(--ink-soft);
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.target[data-place="module"] {
+  --cut: polygon(30px 0, 100% 0, 100% 100%, 0 100%, 0 26px);
+  grid-area: module;
+  padding-left: 32px;
+}
+
+.target[data-place="sensors"] {
+  --cut: polygon(16px 0, calc(100% - 16px) 0, 100% 14px, 100% 100%, 0 100%, 0 14px);
+  grid-area: sensors;
+}
+
+.target[data-place="weapon3"] {
+  --cut: polygon(0 0, calc(100% - 30px) 0, 100% 26px, 100% 100%, 0 100%);
+  grid-area: weapon3;
+  padding-right: 32px;
+}
+
+.target[data-place="weapon1"] {
+  grid-area: weapon1;
+}
+
+.target[data-place="frame"] {
+  grid-area: frame;
+  font-weight: 700;
+}
+
+.target[data-place="weapon2"] {
+  grid-area: weapon2;
+}
+
+.target[data-place="generator"] {
+  --cut: polygon(0 0, 100% 0, 100% 100%, 30px 100%, 0 18px);
+  grid-area: generator;
+  padding-left: 32px;
+}
+
+.target[data-place="legs"] {
+  --cut: polygon(0 0, 100% 0, 100% 100%, calc(50% + 9px) 100%, 50% calc(100% - 9px), calc(50% - 9px) 100%, 0 100%);
+  grid-area: legs;
+}
+
+.target[data-place="radiator"] {
+  --cut: polygon(0 0, 100% 0, 100% 18px, calc(100% - 30px) 100%, 0 100%);
+  grid-area: radiator;
+  padding-right: 32px;
+}
+
+/* An enemy weapon fills as it charges. */
+.target .face .fill {
+  background: #571d14;
+}
+
+.target .durability .fill {
+  background: var(--ink);
+}
+
+.armed .target {
+  background: #b38b37;
+  color: #fff;
+}
+
+.armed .target .face {
+  background: var(--glass-bright);
+}
+
+.targets .target.aiming {
+  background: var(--danger);
+}
+
+.targets .aiming .face,
+.targets .aiming .face .fill {
+  background: #8f2413;
+}
+
+.armed .target:not(:disabled):active .face {
+  background: var(--action);
+}
+
+.targets .target.lost {
+  background: #26383c;
+  color: #9db3af;
+}
+
+.targets .lost .face {
+  background: #0b1a1f;
+}
+
+.target.lost .bar > div {
+  visibility: hidden;
 }
 
 .offline {
@@ -716,60 +1119,29 @@ dd {
 .own-parts {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: 1fr;
-  gap: 8px;
+  grid-auto-columns: minmax(max-content, 1fr);
+  gap: 6px;
 }
 
 .own-part {
-  overflow: hidden;
-  color: var(--muted);
   font-size: 12px;
-  line-height: 1.3;
+  letter-spacing: -0.02em;
   white-space: nowrap;
 }
 
-.own-part.lost {
-  color: #ff9c8b;
-}
-
-.weapons,
-.actions {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
-  gap: 5px;
-}
-
-.weapon {
-  display: grid;
-  gap: 4px;
-  align-content: center;
-  min-height: 62px;
-  padding: 6px 8px;
-  text-align: left;
-}
-
-.weapon .status {
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 1.1;
-}
-
-.weapon .bar {
-  height: 6px;
-}
-
-.weapon .durability {
-  height: 4px;
+.visor .own-part .durability {
+  height: 5px;
+  margin-top: 2px;
 }
 
 /* A component of the player that is nearly destroyed */
 
-.failing {
-  --durability: var(--danger);
+.visor .failing .durability .fill {
+  background: var(--danger);
 }
 
-.own-part.failing {
+.own-part.failing,
+.own-part.lost {
   color: #ff9c8b;
 }
 
@@ -781,51 +1153,6 @@ dd {
   to {
     opacity: 0.25;
   }
-}
-
-.weapon.selected {
-  background: #6b4e14;
-  box-shadow: inset 0 0 0 2px var(--action);
-}
-
-.weapon[data-zone="slow"] .status {
-  color: #ffc48f;
-}
-
-.weapon[data-zone="burn"] .status,
-.weapon[data-zone="shutdown"] .status {
-  color: #ffab9d;
-  font-weight: 700;
-}
-
-.weapon[data-zone="burn"].selected,
-.weapon[data-zone="shutdown"].selected {
-  background: #6d2418;
-  box-shadow: inset 0 0 0 2px var(--danger);
-}
-
-.action {
-  min-height: 48px;
-  overflow: hidden;
-  font-weight: 650;
-}
-
-.action:disabled {
-  color: var(--muted);
-}
-
-.action .bar {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  height: 4px;
-  border-radius: 0;
-}
-
-.action.urgent {
-  background: var(--action);
-  color: #241a05;
 }
 
 .floats {
@@ -921,24 +1248,41 @@ dd {
   font-size: 16px;
 }
 
+/* Short screens, such as a phone browser that shows its toolbars */
+
+@media (max-height: 700px) {
+  .visor-top,
+  .visor-bottom {
+    gap: 5px;
+  }
+
+  .plate {
+    height: 58px;
+  }
+
+  .wing {
+    height: 46px;
+  }
+}
+
 /* Wide, short screens such as a phone on its side: the scene goes on the left */
 
 @media (orientation: landscape) and (max-height: 560px) {
   .screen:not(.title-screen),
-  .fight-hud {
+  .visor {
     justify-content: flex-end;
     max-width: none;
   }
 
   .screen:not(.title-screen) > .panel,
-  .player-panel {
+  .visor-bottom {
     align-self: flex-end;
     width: 52%;
     max-height: 100%;
   }
 
   .screen:not(.title-screen) > .gap,
-  .fight-hud > .gap {
+  .visor > .gap {
     position: fixed;
     top: 0;
     bottom: 0;
@@ -946,8 +1290,11 @@ dd {
     width: 46%;
   }
 
-  .screen.choose:not(.title-screen) > .area-panel,
-  .enemy-panel {
+  .visor::before {
+    background: linear-gradient(90deg, #0000 40%, #041218d9 56%), linear-gradient(#041218cc, #0000 30%);
+  }
+
+  .visor-top {
     position: fixed;
     top: 8px;
     left: 8px;
@@ -955,18 +1302,35 @@ dd {
   }
 
   .choose > .gap {
-    top: 110px;
+    top: 84px;
+    bottom: 8px;
+    left: 8px;
   }
 
   .fight-hud > .gap {
-    top: 140px;
+    top: 84px;
   }
 
-  .intent {
-    position: fixed;
-    top: 102px;
-    left: 8px;
-    width: calc(46% - 8px);
+  .visor-bottom {
+    gap: 4px;
+  }
+
+  .player.gauges {
+    width: 300px;
+    margin: 0 auto;
+  }
+
+  .plate,
+  .choose .plate {
+    height: 48px;
+  }
+
+  .plate .durability {
+    margin-top: 2px;
+  }
+
+  .wing {
+    height: 44px;
   }
 
   /* Small enough for one line, so that everything fits. */
@@ -976,16 +1340,19 @@ dd {
   }
 }
 
-/* Very narrow phones */
+/* Narrow phones */
 
-@media (max-width: 350px) {
-  .target,
-  .own-part {
-    font-size: 11px;
+@media (max-width: 374px) {
+  .plate {
+    font-size: 14px;
   }
 
-  .target {
-    padding-inline: 4px;
+  .own-parts {
+    gap: 5px;
+  }
+
+  .own-part {
+    font-size: 11px;
   }
 }
 
@@ -995,7 +1362,9 @@ dd {
   }
 
   .hurt::after,
-  .failing .durability {
+  .failing .durability,
+  .player.low .si-fill,
+  .fight-hud .evade.urgent {
     animation: none;
   }
 }

@@ -3,7 +3,7 @@
 import * as THREE from "three";
 import type { Area } from "../rules/areas.ts";
 import type { EnemyDesign } from "../rules/enemies.ts";
-import { otherSide, type Fight, type FightEvent, type Side, type Target } from "../rules/fight.ts";
+import { otherSide, type Fight, type FightEvent, type Side, type Target, type Weapon } from "../rules/fight.ts";
 import type { Part, WeaponModel } from "../rules/parts.ts";
 import { damageColors, Effects } from "./effects.ts";
 import { Environment } from "./environment.ts";
@@ -30,6 +30,12 @@ const plans: Record<Shot, CameraPlan> = {
 const playerSpot = new THREE.Vector3(-1.25, 0, 3.9);
 const enemySpot = new THREE.Vector3(0.75, 0, -2.6);
 
+/** A place on the screen, in pixels. */
+export interface Point {
+  x: number;
+  y: number;
+}
+
 export interface Region {
   top: number;
   bottom: number;
@@ -53,7 +59,6 @@ export class Stage {
   private region: Region = { top: 0, bottom: 1, left: 0, right: 1 };
   private size = { width: 1, height: 1 };
   private time = 0;
-  private readonly sight: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private readonly calmMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   constructor(canvas: HTMLCanvasElement) {
@@ -66,19 +71,6 @@ export class Stage {
     this.player = new RobotModel(this.effects, "survey", 1);
     this.player.root.position.copy(playerSpot);
     this.scene.add(this.player.root);
-    const line = new THREE.CylinderGeometry(1, 1, 1, 6, 1, true);
-    line.rotateX(Math.PI / 2);
-    this.sight = new THREE.Mesh(
-      line,
-      new THREE.MeshBasicMaterial({
-        color: 0xff3526,
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-      }),
-    );
-    this.sight.visible = false;
-    this.scene.add(this.sight);
     this.setShot("title", true);
   }
 
@@ -126,7 +118,7 @@ export class Stage {
     this.shot = shot;
     if (instantly) {
       this.cameraPosition.set(...plans[shot].position);
-      this.cameraTarget.set(...plans[shot].target);
+      this.cameraTarget.copy(this.targetOf(shot));
     }
   }
 
@@ -141,8 +133,16 @@ export class Stage {
   }
 
   /** Where a target is on the screen, in pixels. */
-  screenPosition(side: Side, target: Target): { x: number; y: number } {
-    const position = this.robot(side)?.targetPosition(target) ?? new THREE.Vector3();
+  screenPosition(side: Side, target: Target): Point {
+    return this.project(this.robot(side)?.targetPosition(target));
+  }
+
+  /** Where shots leave a weapon of the enemy, on the screen, in pixels. */
+  enemyMuzzle(weapon: Weapon): Point {
+    return this.project(this.enemy?.muzzlePosition(weapon));
+  }
+
+  private project(position = new THREE.Vector3()): Point {
     position.project(this.camera);
     return {
       x: ((position.x + 1) / 2) * this.size.width,
@@ -170,7 +170,6 @@ export class Stage {
       return;
     }
     if (event.type === "ended") {
-      this.sight.visible = false;
       this.robot(otherSide(event.winner))?.die();
       return;
     }
@@ -337,28 +336,18 @@ export class Stage {
     this.environment?.update(seconds);
     this.player.update(seconds, fight?.player ?? null);
     this.enemy?.update(seconds, fight?.enemy ?? null);
-    this.updateSight(fight);
     this.effects.update(seconds);
     this.updateCamera(seconds);
     this.renderer.render(this.scene, this.camera);
   }
 
-  /** Draws a line from an enemy weapon to the thing it is aiming at. */
-  private updateSight(fight: Fight | null): void {
-    const weapon = fight?.enemy.weapons
-      .filter((w) => w.aim !== null)
-      .sort((a, b) => a.aim!.secondsLeft - b.aim!.secondsLeft)[0];
-    this.sight.visible = weapon !== undefined && this.enemy !== null && fight?.winner === null;
-    if (weapon?.aim == null || this.enemy === null) {
-      return;
+  /** What the camera looks at.  It looks higher up at a bigger enemy. */
+  private targetOf(shot: Shot): THREE.Vector3 {
+    const target = new THREE.Vector3(...plans[shot].target);
+    if (shot === "meet") {
+      target.y *= this.enemySize;
     }
-    const from = this.enemy.muzzlePosition(weapon);
-    const to = this.player.targetPosition(weapon.aim.target);
-    const progress = 1 - weapon.aim.secondsLeft / weapon.aim.totalSeconds;
-    this.sight.position.copy(from).lerp(to, 0.5);
-    this.sight.lookAt(to);
-    this.sight.scale.set(0.012 + progress * 0.03, 0.012 + progress * 0.03, from.distanceTo(to));
-    this.sight.material.opacity = 0.25 + progress * 0.6;
+    return target;
   }
 
   private updateCamera(seconds: number): void {
@@ -369,11 +358,7 @@ export class Stage {
     goal.y += Math.sin(this.time * 0.31) * 0.1 * sway;
     const ease = 1 - Math.exp(-seconds * 3);
     this.cameraPosition.lerp(goal, ease);
-    const target = new THREE.Vector3(...plan.target);
-    if (this.shot === "meet") {
-      target.y *= this.enemySize;
-    }
-    this.cameraTarget.lerp(target, ease);
+    this.cameraTarget.lerp(this.targetOf(this.shot), ease);
     this.camera.position.copy(this.cameraPosition);
     this.camera.lookAt(this.cameraTarget);
     if (!this.calmMotion) {
