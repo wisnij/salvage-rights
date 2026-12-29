@@ -2,20 +2,21 @@
 
 ## Versions
 
-The version of the game has the form `vMAJOR.PATCH`, such as `v1.0`.  Players see
+The version of the game has the form `vMAJOR.MINOR`, such as `v1.0`.  Players see
 it in the About dialog.  It is set in `src/version.ts`, and nowhere else.
 
 Before you commit a change, decide which kind it is:
 
-- **Bug fix:** add 1 to PATCH.  For example, `1.0` becomes `1.1`.
-- **Any other change that players can notice**, such as new content, balance,
-  text, looks, or controls: add 1 to MAJOR, and set PATCH to 0.  For example,
-  `1.1` becomes `2.0`.
-- **No change that players can notice**, such as documentation, tests, scripts, or
-  a cleanup of the code: keep the version.
+- **Change to the game mechanics**, such as the rules, the balance, or what parts
+  and enemies do: add 1 to MAJOR, and set MINOR to 0.  For example, `1.1` becomes
+  `2.0`.
+- **Bug fix, or purely cosmetic change to the UI or the styling:** add 1 to MINOR.
+  For example, `1.0` becomes `1.1`.
+- **Change that does not affect the game itself**, such as documentation, tests,
+  scripts, or a cleanup of the code: keep the version.
 
 If a commit has more than one kind of change, use the first of these that applies:
-MAJOR, PATCH, no change.
+MAJOR, MINOR, no change.
 
 The numbers are whole numbers, not decimals, so `1.10` comes after `1.9`.
 
