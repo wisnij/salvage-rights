@@ -9,6 +9,17 @@ import { maxSi, reward, type FightOption, type Run, type StopOption } from "../r
 import { finale, title } from "../story.ts";
 import { h } from "./dom.ts";
 
+const repository = "https://github.com/wisnij/salvage-rights";
+
+/** A link to the source code.  It opens a new tab, so that the game stays open. */
+export function sourceLink(): HTMLAnchorElement {
+  const link = h("a", { class: "quiet" }, "View on GitHub");
+  link.href = repository;
+  link.target = "_blank";
+  link.rel = "noopener";
+  return link;
+}
+
 export function titleScreen(options: {
   canContinue: boolean;
   muted: boolean;
@@ -38,7 +49,7 @@ export function titleScreen(options: {
       { class: options.canContinue ? "secondary" : "primary", onclick: options.onNew },
       options.canContinue ? "Start again" : "Start walking",
     ),
-    sound,
+    h("div", { class: "title-links" }, sound, sourceLink()),
   );
 }
 

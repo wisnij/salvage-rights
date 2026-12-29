@@ -80,11 +80,17 @@ button {
   cursor: pointer;
 }
 
+a {
+  touch-action: manipulation;
+  pointer-events: auto;
+}
+
 button:disabled {
   cursor: default;
 }
 
-button:focus-visible {
+button:focus-visible,
+a:focus-visible {
   outline: 3px solid var(--text);
   outline-offset: 1px;
 }
@@ -149,6 +155,12 @@ button:focus-visible {
 .quiet {
   min-height: 44px;
   background: none;
+}
+
+a.quiet {
+  display: grid;
+  place-items: center;
+  color: inherit;
 }
 
 .small {
@@ -265,6 +277,11 @@ button:focus-visible {
 
 .title-screen .gap {
   align-self: stretch;
+}
+
+.title-links {
+  display: flex;
+  gap: 28px;
 }
 
 .title-screen .quiet {
@@ -952,8 +969,10 @@ dd {
     width: calc(46% - 8px);
   }
 
+  /* Small enough for one line, so that everything fits. */
   .title-screen h1 {
     margin-top: 0;
+    font-size: 44px;
   }
 }
 

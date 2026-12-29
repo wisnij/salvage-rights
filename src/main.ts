@@ -39,6 +39,7 @@ import {
   encounterScreen,
   endScreen,
   finaleScreen,
+  sourceLink,
   storyScreen,
   titleScreen,
 } from "./ui/screens.ts";
@@ -352,6 +353,7 @@ class Game {
             },
             "Back to title",
           ),
+          sourceLink(),
         ],
       ),
     );
@@ -537,6 +539,7 @@ class Game {
           },
           "Leave the fight",
         ),
+        sourceLink(),
       ]),
     );
   }
