@@ -107,7 +107,6 @@ class Game {
   private run: Run | null = null;
   private battle: Battle | null = null;
   private choose: ChooseScreen | null = null;
-  private selected: StopOption | null = null;
   private previousTime = performance.now();
   private unusedSeconds = 0;
 
@@ -179,7 +178,6 @@ class Game {
 
   private showTitle(): void {
     this.battle = null;
-    this.selected = null;
     this.run = parseRun(localStorage.getItem(saveKey));
     this.enterArea(this.run?.area ?? 0);
     this.stage.setEnemy(null);
@@ -253,16 +251,13 @@ class Game {
     run.phase = "choose";
     this.save();
     this.stage.setPlayer(run.parts);
-    const option = run.options.find((o) => o === this.selected) ?? run.options[0];
-    if (option === undefined) {
-      throw new Error("There is nowhere to go");
-    }
-    this.select(option);
+    // A boss has no alternative, so show it straight away.
+    const [only, other] = run.options;
+    this.select(only !== undefined && other === undefined ? only : null);
   }
 
-  private select(option: StopOption): void {
-    this.selected = option;
-    if (option.type === "fight") {
+  private select(option: StopOption | null): void {
+    if (option?.type === "fight") {
       this.stage.setEnemy(findEnemy(option.enemy), option.parts);
       // At once, so that the labels are in the right place from the start.
       this.stage.setShot("meet", true);

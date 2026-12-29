@@ -57,7 +57,10 @@ function progress(run: Run): HTMLElement {
   );
 }
 
-function details(run: Run, option: StopOption): HTMLElement {
+function details(run: Run, option: StopOption | null): HTMLElement {
+  if (option === null) {
+    return h("div", { class: "stop-details" }, h("h3", {}, "Where next?"));
+  }
   if (option.type !== "fight") {
     return h(
       "div",
@@ -107,9 +110,9 @@ export class ChooseScreen {
   private readonly right = h("div", { class: "callouts right" });
   private arranged = false;
 
-  constructor(run: Run, selected: StopOption, actions: ChooseActions, locate: (part: Part) => Point) {
+  constructor(run: Run, selected: StopOption | null, actions: ChooseActions, locate: (part: Part) => Point) {
     this.locate = locate;
-    this.callouts = selected.type === "fight" ? selected.parts.map(createCallout) : [];
+    this.callouts = selected?.type === "fight" ? selected.parts.map(createCallout) : [];
     const area = areaAt(run.area);
     this.root = h(
       "div",
@@ -154,8 +157,12 @@ export class ChooseScreen {
           ),
           h(
             "button",
-            { class: "wing vent urgent", onclick: () => actions.start(selected) },
-            h("span", {}, selected.type === "fight" ? "Fight" : "Take a look"),
+            {
+              class: selected === null ? "wing vent" : "wing vent urgent",
+              disabled: selected === null,
+              onclick: () => selected !== null && actions.start(selected),
+            },
+            h("span", {}, selected === null ? "Pick a stop" : selected.type === "fight" ? "Fight" : "Take a look"),
           ),
         ),
       ),
