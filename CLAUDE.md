@@ -23,3 +23,9 @@ The numbers are whole numbers, not decimals, so `1.10` comes after `1.9`.
 When you change the version, also set `releaseDate` in the same file to the
 current date.  Include both in the same commit as the change itself, because every
 push to `master` releases the game.
+
+## Pictures of the game
+
+Mute the sound whenever a script or a test opens the game in a browser, such as to
+make a screenshot or the header image.  Otherwise, the sounds play on the computer
+of the person who runs it.  For Chrome and Chromium, use the `--mute-audio` option.
