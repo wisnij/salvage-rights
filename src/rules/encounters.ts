@@ -1,6 +1,6 @@
 // Stops that are not fights.
 
-import { areaAt } from "./areas.ts";
+import { areaAt, mayHintAtHelp } from "./areas.ts";
 import type { Random } from "./fight.ts";
 import { createPart, isWorking, modelOf, partCondition, partModels } from "./parts.ts";
 import {
@@ -330,9 +330,10 @@ export const encounters: Encounter[] = [
               text: `You have ${name} halfway off when it wakes and swings, once.  Then it goes back to sleep.`,
             };
           }
-          return {
-            text: `You remove ${name}.  The robot's lights flicker, and it turns slightly, to make the next bolt easier to reach.`,
-          };
+          const reaction = mayHintAtHelp(run.area)
+            ? "The robot's lights flicker, and it turns slightly, to make the next bolt easier to reach."
+            : "The robot's lights flicker, and go out again.";
+          return { text: `You remove ${name}.  ${reaction}` };
         },
       },
       leave,

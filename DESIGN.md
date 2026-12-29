@@ -143,7 +143,9 @@ Harbormaster, has been building robots for unknown reasons.  The pilot repairs a
 broken-down robot and walks toward the old spaceport to escape.
 
 The story is told through the places the player passes, and through maintenance
-tickets that they intercept between fights.
+tickets that they intercept between fights.  Nothing in the first area may hint that
+the player is being helped.  The hints start in the second area, and get clearer
+from there.
 
 **Spoiler:** the Harbormaster did not shoot down the ship.  The orbital pickets
 did, and they destroy anything that arrives or leaves.  The Harbormaster was

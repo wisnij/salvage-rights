@@ -1,6 +1,7 @@
 // The text of the story.
 
-import type { Area } from "./rules/areas.ts";
+import { mayHintAtHelp, type Area } from "./rules/areas.ts";
+import type { Random } from "./rules/fight.ts";
 
 export const title = "Salvage Rights";
 
@@ -23,26 +24,29 @@ export const areaIntros: Record<Area["id"], string> = {
 
 /**
  * Maintenance tickets that the player intercepts, one for each stop.
- * {enemy} is the last machine that the player defeated.
+ * {enemy} is the last machine that the player defeated.  The tickets of the first
+ * area must not hint that the player is being helped.
  */
 const tickets: string[][] = [
   [
     "{enemy} did not report for duty.  Cause: visitor.",
     "Priority: low.",
-    "Note: the visitor is alive.  This is a good result.",
+    "Action: deduct one day's pay.",
   ],
   [
     "The visitor is using salvaged equipment.  This is not permitted under section 9.",
-    "Section 9 has been removed.",
+    "A copy of section 9 has been sent to the visitor's last known address.",
+    "The address is a crater.",
   ],
   [
-    "Request from the Scrapfields: more parts.",
-    "Approved.  Leave them where they can be found.",
+    "Complaint from the Scrapfields: the visitor is taking parts without a receipt.",
+    "Reply: receipts are issued at the front desk.",
+    "The front desk closed 61 years ago.",
   ],
   [
-    "The Hoarder is retired, with thanks.",
+    "The Hoarder is offline.",
     "It kept everything that anyone ever dropped here, in case they came back for it.",
-    "I have told it that it can stop waiting.",
+    "Nobody came back for it.  Storage space is now available.",
   ],
   [
     "Foundry output this week: 41 machines.",
@@ -144,8 +148,32 @@ export const finale = {
   ],
 } as const;
 
-export const defeats = [
-  "Your machine kneels in the dust, and its lights go out.  After a while, something small arrives and begins to sort your bolts by size.",
-  "The last thing on your display is a ticket.  Visitor: lost.  Mold: retained.  Begin again.",
-  "Somebody carries what is left of you back to the Scrapfields, and buries it up to the shoulders, where the next one will find it.",
-];
+/** Texts for a lost run.  They fit any area. */
+export const defeats = {
+  /** These give nothing away. */
+  plain: [
+    "Your machine kneels in the dust, and its lights go out.  After a while, something small arrives and begins to sort your bolts by size.",
+    "Your machine falls forward and does not get up.  The winner looks at it for a moment, and then goes back to work.",
+    "The cockpit goes dark, one light at a time.  The last one to go out is the one that says everything is fine.",
+    "The legs stop first, then the arms, and then the lights.  Somewhere nearby, a printer starts to fill in a form.",
+    "Everything stops at once.  In the quiet, you can hear somebody coming with a broom.",
+    "The last thing on your display is a ticket.  Obstruction: cleared.  Priority: low.",
+  ],
+  /** These hint that the player is being helped, or that this is a test. */
+  spoiler: [
+    "The last thing on your display is a ticket.  Visitor: lost.  Mold: retained.  Begin again.",
+    "Somebody carries what is left of you back to the Scrapfields, and buries it up to the shoulders, where the next one will find it.",
+    "As you fall, the winner takes one step back, and waits.  It seems to hope that you will get up.",
+    "The machine that beat you stays until your lights go out.  Then it writes something down, and underlines it twice.",
+    "A line of text crosses your display before it goes dark.  EVADES LATE.  RUNS HOT.  PROMISING.",
+    "Far away, a mold opens, still warm.  The next machine will have a dent in its left shoulder, to match yours.",
+  ],
+} as const;
+
+/** Picks a text for a run that was lost in this area. */
+export function defeatFor(area: number, random: Random): string {
+  const texts = mayHintAtHelp(area)
+    ? [...defeats.plain, ...defeats.spoiler]
+    : defeats.plain;
+  return texts[Math.floor(random() * texts.length)] ?? defeats.plain[0];
+}

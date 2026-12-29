@@ -47,6 +47,11 @@ export const areas: readonly Area[] = [
 /** Stops in each area.  The last one is the boss. */
 export const stopsPerArea = 4;
 
+/** True if the text may hint that the player is being helped. */
+export function mayHintAtHelp(area: number): boolean {
+  return area > 0;
+}
+
 export function areaAt(index: number): Area {
   const area = areas[index];
   if (area === undefined) {

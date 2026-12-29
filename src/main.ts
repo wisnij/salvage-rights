@@ -29,7 +29,7 @@ import {
   type StopOption,
 } from "./rules/run.ts";
 import { Stage } from "./scene/stage.ts";
-import { areaIntros, defeats, prologue, ticketFor } from "./story.ts";
+import { areaIntros, defeatFor, prologue, ticketFor } from "./story.ts";
 import { h } from "./ui/dom.ts";
 import { FightHud } from "./ui/fightHud.ts";
 import {
@@ -695,8 +695,7 @@ class Game {
       this.sound.lose();
       this.run = null;
       this.save();
-      const text = defeats[Math.floor(Math.random() * defeats.length)] ?? "";
-      this.show(endScreen(run, false, text, () => this.showTitle()));
+      this.show(endScreen(run, false, defeatFor(area, Math.random), () => this.showTitle()));
       return;
     }
     this.sound.win();
