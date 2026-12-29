@@ -20,7 +20,7 @@ interface CameraPlan {
 }
 
 const plans: Record<Shot, CameraPlan> = {
-  title: { position: [-3.6, 1.5, 0.4], target: [-1.2, 2, 4.4], vertical: 44, horizontal: 40 },
+  title: { position: [-3.6, 1.5, 0.4], target: [-0.87, 2, 4.2], vertical: 44, horizontal: 40 },
   fight: { position: [1.1, 4.1, 10.6], target: [-0.35, 1.6, -0.6], vertical: 32, horizontal: 36 },
   meet: { position: [2.4, 1.5, 3.4], target: [0.4, 1.7, -3], vertical: 34, horizontal: 32 },
   workshop: { position: [1.7, 2.6, -2.6], target: [-1.2, 1.7, 4.2], vertical: 32, horizontal: 28 },
