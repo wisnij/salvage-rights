@@ -26,7 +26,7 @@ describe("hints that the player is being helped", () => {
       run.area = area;
       return findEncounter("sleeper").choices[0]!.apply(run, () => 0.5).text;
     });
-    expect(texts[0]).toMatch("go out again");
-    expect(texts[1]).toMatch("easier to reach");
+    expect(texts[0]).toMatch("went out again");
+    expect(texts[1]).toMatch("reach the next bolt");
   });
 });

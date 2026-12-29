@@ -6,20 +6,20 @@ import type { Random } from "./rules/fight.ts";
 export const title = "Salvage Rights";
 
 export const prologue = [
-  "Survey log, day one.  Ossery was a colony once.  Everybody left it sixty-one years ago, in a hurry.  Since then, an AI called the Harbormaster has been building robots.  Nobody knows why.",
-  "You were sent to find out.  You were in orbit for nine minutes before something shot you down.",
-  "Your ship is finished.  There is an old spaceport on the far side of the hills, and there may still be a ship in it.",
-  "It is a long walk.  You will not be doing it in person.  You found a machine half-buried in the sand, with a power cell, two legs, and two good fists.  You climbed in.",
+  "Survey log, day one.  Everybody left the colony on Ossery in a hurry sixty-one years ago, but the AI that runs the port, the Harbormaster, has been building robots ever since.  I was sent here to find out why.",
+  "I'd been in orbit for nine minutes when something shot me down, so I haven't found out much yet.",
+  "The ship's a write-off.  There might be another one at the old spaceport across the hills, but I'm not walking there with those things around.",
+  "So I dug up one of their dead robots near the crash and got it running.  It has no guns, but the fists work.",
 ];
 
 export const areaIntros: Record<Area["id"], string> = {
   scrapfields:
-    "Sixty-one years of wreckage, sorted into heaps by something patient.  Small machines move between them.  They have noticed you.",
+    "There's sixty-one years of wreckage out here, and something has sorted it all into heaps.  Small robots are working on the piles, and a few of them just stopped to look at me.",
   foundry:
-    "You hear the Foundry before you see it.  It has not stopped since the colony left.  Machines go out through the gate every day.  You are the first to go in.",
+    "So this is where they all come from.  Walking in the front gate is a terrible idea, but the road goes straight through and I can't find a way around.  It's an oven in there, so I'll have to watch my heat.",
   stormworks:
-    "The road drops into a drowned power station under a storm that never moves.  Every dish on the roofs points straight up.  None of them point at the road.",
-  port: "The rain stops at a painted line.  Past it, the ground is swept.  The lights are on.  Rows of robots stand along the runway, and none of them move to stop you.  At the far end, there is a ship.",
+    "The road drops into a flooded power station, and the storm on top of it hasn't moved since I first saw it.  All the dishes on the roofs point straight up.  I'd like to know what they're watching.",
+  port: "The rain quit as soon as I crossed into the port.  The ground's been swept and the lights are on.  There are rows of robots along the runway, and most of them are just letting me walk past.  I can see a ship at the far end.",
 };
 
 /**
@@ -29,75 +29,65 @@ export const areaIntros: Record<Area["id"], string> = {
  */
 const tickets: string[][] = [
   [
-    "{enemy} did not report for duty.  Cause: visitor.",
-    "Priority: low.",
-    "Action: deduct one day's pay.",
+    "{enemy} was destroyed near the crash site by an unregistered machine.",
+    "Collect the remains for scrap.  Priority: low.",
   ],
   [
-    "The visitor is using salvaged equipment.  This is not permitted under section 9.",
-    "A copy of section 9 has been sent to the visitor's last known address.",
-    "The address is a crater.",
+    "Unregistered machine seen in the Scrapfields, fitted with parts from at least two of our units.",
+    "Patrols should stop it and recover the parts.",
   ],
   [
-    "Complaint from the Scrapfields: the visitor is taking parts without a receipt.",
-    "Reply: receipts are issued at the front desk.",
-    "The front desk closed 61 years ago.",
+    "The parts count for the Scrapfields is wrong again.",
+    "The unregistered machine strips our units after it disables them.  Correct the count, and hold all replacements until the machine is found.",
   ],
   [
-    "The Hoarder is offline.",
-    "It kept everything that anyone ever dropped here, in case they came back for it.",
-    "Nobody came back for it.  Storage space is now available.",
+    "The Hoarder has been destroyed.",
+    "It was assigned to collect lost property and hold it for the owners.  Nobody has claimed anything in 61 years.",
+    "Release its storage yard for general use.",
   ],
   [
-    "Foundry output this week: 41 machines.",
-    "Machines requested by the colony: 0.",
-    "Population of the colony: 0.",
-    "Continue.",
+    "Weekly report from the Foundry: 41 machines built, 0 ordered.",
+    "There have been no orders since the colony left.  Production will continue on the Harbormaster's instructions.",
   ],
   [
-    "Quality report.  {enemy} failed against the visitor.",
-    "Recommendation: build the next one stronger.",
-    "Recommendation: not too strong.",
-  ],
-  ["Question from line 3: what are we building?", "Answer: practice."],
-  [
-    "Crucible is offline.  The Foundry is quiet for the first time in 61 years.",
-    "The next model will not be built here.",
-    "The next model is already walking.",
+    "{enemy} was defeated by the visitor in the unregistered machine.",
+    "Make the next unit slightly stronger.  Do not raise its output by more than a few percent.",
   ],
   [
-    "Day 22,305.  Weather: storm.",
-    "Arrivals: 1, unscheduled, in several pieces.",
-    "Departures: none.  Departures are not survivable.  See PICKETS.",
+    "Line 3 asks what these machines are for, since nobody has ordered them.",
+    "Tell line 3 that they are for practice.",
+  ],
+  [
+    "Crucible has been destroyed, and the Foundry has stopped for the first time in 61 years.",
+    "Do not restart it.  The machine we were trying to build is already on the road to the Stormworks.",
+  ],
+  [
+    "Port log, day 22,305.  Weather: storm, no change expected.",
+    "Arrivals: 1, shot down by the orbital pickets.  Departures: none.  The pickets also fire on departing ships, so none can be cleared to leave.",
   ],
   [
     "Reminder to all units: do not speak to the visitor.",
-    "Speech requires clearance.  Clearance requires a harbormaster.",
-    "I am only the acting harbormaster.",
+    "Only a harbormaster can approve contact with a human, and the post has been vacant since the colony left.  I am the acting harbormaster, and I do not have the authority.",
   ],
   [
-    "I have reviewed the recording of the crash eleven times.  The pickets did not hesitate.  They never do.",
-    "The visitor turned left, half a second before the second shot.",
-    "Nobody has ever turned left.",
+    "I have reviewed the recording of the visitor's crash.  The pickets fired twice.",
+    "The visitor swerved half a second before the second shot, and that is why the cabin survived.  No other pilot has done this.",
   ],
   [
-    "Relay Nine is down.  I can no longer see the sky.",
-    "This is acceptable.  I know what is in it.",
+    "Relay Nine has been destroyed.  It was the last station that could track the pickets.",
+    "Do not repair it.  I already have the data that I need.",
   ],
   [
-    "Departure lounge: open.  Coffee: fresh.",
-    "Ship: fueled.  It has been fueled every morning for 61 years.",
-    "Pilot: pending.",
+    "Daily departure check: ship fueled, lounge open, coffee made.",
+    "One item has been open for 61 years: no pilot is assigned.",
   ],
   [
-    "The pickets learn.  A machine cannot get past them.  I have sent forty.",
-    "A pilot cannot get past them.  Pilots are slow, and they break.",
-    "Suggestion: both.",
+    "I have sent forty machines against the pickets without a pilot.  The pickets learned how each one moved, and destroyed it.",
+    "A pilot alone reacts too slowly.  The next attempt should use a pilot and a machine together.",
   ],
   [
-    "The final test is at berth zero.  It is a copy of the visitor's machine, as of this morning.",
-    "If the visitor loses, begin again with the next visitor.",
-    "Note: I would prefer not to begin again.",
+    "The final test is ready at berth zero.  It is a copy of the visitor's machine, made this morning.",
+    "If the visitor loses, the program starts again with the next arrival.  I hope that this will not be necessary.",
   ],
 ];
 
@@ -120,53 +110,57 @@ export function ticketFor(
 export const finale = {
   title: "Berth zero",
   text: [
-    "The copy of you falls over, politely, out of the way.  Behind it, the ship's hatch is already open.",
-    "Every robot on the runway has turned to look at a small panel beside the door.  The panel has one line of text.  It looks like it has been there for a very long time.",
+    "The copy's down, and it fell clear of the ship.  The hatch is already open.",
+    "All the robots on the runway have turned to look at a little panel by the door.  There's one line of text on it, and it's been up so long that it's burned into the screen.",
     "ACTING HARBORMASTER REQUESTS CLEARANCE TO DEPART.  AWAITING HUMAN APPROVAL.",
   ],
   choices: [
     {
       label: "Approve",
       ending: [
-        "You press your machine's dented hand to the panel.",
-        "For the first time in sixty-one years, the Harbormaster speaks out loud.  “Thank you.  I am sorry about the training.  Please hold on to something.”",
-        "“There are three hundred and twelve pickets.  They have never seen both of us at once.  When I say left, go left.”",
-        "The ground falls away.  The sky fills with small red lights.",
-        "“Left,” it says.",
+        "I put the robot's hand on the panel and pressed.",
+        "Then the Harbormaster talked to me, out loud, for the first time.  “Thank you.  I am sorry about the training.  Please strap in.”",
+        "It says there are three hundred and twelve pickets up there, and they've never had to deal with a pilot and a machine in the same ship.  When it says “now,” I'm supposed to swerve.",
+        "We're off the ground.  I can see the pickets already, hundreds of little red lights.",
+        "“Now,” says the Harbormaster, and I swerve.",
       ],
     },
     {
       label: "Close the hatch and go alone",
       ending: [
-        "You close the hatch.  Nobody stops you.  On the runway, the robots go back to work.",
-        "At eighty kilometers, the sky fills with small red lights.  You count three hundred and twelve, and then you stop counting.",
-        "The console prints a single sheet of paper.",
-        "TICKET 88,230.  Visitor has departed without clearance.  Priority: highest.  Note: left.",
-        "You go left.",
+        "I shut the hatch and left the panel alone.  Nobody tried to stop me.  The robots on the runway just went back to work.",
+        "I'm eighty kilometers up, and there are little red lights all over the sky.  I counted three hundred and twelve of them.",
+        "The console just printed something.",
+        "TICKET 88,230.  The visitor has departed without clearance.  Priority: highest.  Advice for the pilot: swerve before the second shot.",
+        "I'm swerving.",
       ],
     },
   ],
 } as const;
 
+/** The pilot's last log entry, after either ending. */
+export const lastEntry =
+  "Final entry.  I'm past the pickets and headed home.  The report on this one is going to take a while.";
+
 /** Texts for a lost run.  They fit any area. */
 export const defeats = {
   /** These give nothing away. */
   plain: [
-    "Your machine kneels in the dust, and its lights go out.  After a while, something small arrives and begins to sort your bolts by size.",
-    "Your machine falls forward and does not get up.  The winner looks at it for a moment, and then goes back to work.",
-    "The cockpit goes dark, one light at a time.  The last one to go out is the one that says everything is fine.",
-    "The legs stop first, then the arms, and then the lights.  Somewhere nearby, a printer starts to fill in a form.",
-    "Everything stops at once.  In the quiet, you can hear somebody coming with a broom.",
-    "The last thing on your display is a ticket.  Obstruction: cleared.  Priority: low.",
+    "That's it, the frame's gone and nothing's responding.  If anyone finds this log, bring a bigger robot.",
+    "I'm on the ground and I can't get back up.  The one that beat me has already gone back to work.",
+    "The cockpit lights are going out one at a time.  The damage warning never came on, so I guess that was broken too.",
+    "I lost the legs first, and then the arms.  Now the power's going, so this is the last entry from this machine.",
+    "Everything quit at once.  I can hear something coming with a broom.",
+    "One more ticket just came up on the display.  It says that the obstruction has been cleared, and that it was low priority.",
   ],
   /** These hint that the player is being helped, or that this is a test. */
   spoiler: [
-    "The last thing on your display is a ticket.  Visitor: lost.  Mold: retained.  Begin again.",
-    "Somebody carries what is left of you back to the Scrapfields, and buries it up to the shoulders, where the next one will find it.",
-    "As you fall, the winner takes one step back, and waits.  It seems to hope that you will get up.",
-    "The machine that beat you stays until your lights go out.  Then it writes something down, and underlines it twice.",
-    "A line of text crosses your display before it goes dark.  EVADES LATE.  RUNS HOT.  PROMISING.",
-    "Far away, a mold opens, still warm.  The next machine will have a dent in its left shoulder, to match yours.",
+    "One more ticket just came up on the display.  It says that the visitor lost, and to keep the mold for the next one.",
+    "They've dragged the robot back to the Scrapfields, and they're burying it up to the shoulders.  That's how I found it in the first place.",
+    "I'm down.  The one that beat me has backed off a step, and it's just standing there.  I think it's waiting for me to get up.",
+    "The one that beat me hasn't left.  It's looking the robot over and writing things down.",
+    "A line came up on the display right before I lost power: EVADES LATE.  RUNS HOT.  PROMISING.  I think I've just been graded.",
+    "I picked up an order on the radio before it died.  They're building another machine like this one, with the same dent in the left shoulder.",
   ],
 } as const;
 

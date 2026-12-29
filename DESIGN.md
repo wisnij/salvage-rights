@@ -147,6 +147,11 @@ tickets that they intercept between fights.  Nothing in the first area may hint 
 the player is being helped.  The hints start in the second area, and get clearer
 from there.
 
+The pilot's survey log tells everything that the pilot sees: the prologue, the areas,
+the events, and the endings.  It is in the first person, informal, and practical.  The
+tickets are the Harbormaster's, and are plain and formal.  The descriptions of enemies
+are plain facts, because the pilot has not met them yet.
+
 **Spoiler:** the Harbormaster did not shoot down the ship.  The orbital pickets
 did, and they destroy anything that arrives or leaves.  The Harbormaster was
 ordered to keep the port open until someone came back, and it is not allowed to

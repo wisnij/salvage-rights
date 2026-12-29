@@ -29,7 +29,7 @@ import {
   type StopOption,
 } from "./rules/run.ts";
 import { Stage } from "./scene/stage.ts";
-import { areaIntros, defeatFor, prologue, ticketFor } from "./story.ts";
+import { areaIntros, defeatFor, lastEntry, prologue, ticketFor } from "./story.ts";
 import { ChooseScreen } from "./ui/chooseScreen.ts";
 import { h } from "./ui/dom.ts";
 import { FightHud } from "./ui/fightHud.ts";
@@ -391,8 +391,7 @@ class Game {
           storyScreen(null, ending.map((page) => [page]), () => {
             this.run = null;
             this.save();
-            const text = "Ossery is quiet now.  The lights at the port stay on.";
-            this.show(endScreen(run, true, text, () => this.showTitle()));
+            this.show(endScreen(run, true, lastEntry, () => this.showTitle()));
           }),
         );
       }),

@@ -54,15 +54,15 @@ function findPart(run: Run, random: Random, minScrap: number, condition: number)
 const leave: Choice = {
   label: "Walk on",
   effect: "Nothing happens",
-  apply: () => ({ text: "You leave it as you found it." }),
+  apply: () => ({ text: "I left it alone." }),
 };
 
 export const encounters: Encounter[] = [
   {
     id: "lander",
     area: 0,
-    title: "Your ship",
-    text: "Half of it, anyway.  The other half is a long black line in the sand.  Something has already been here: the hatch bolts are stacked in a neat pile, sorted by size.",
+    title: "The crash site",
+    text: "This is what's left of my ship.  The other half is spread across about a kilometer of sand.  Something's been here already, because the hatch bolts are in a pile, sorted by size.",
     choices: [
       {
         label: "Cut into the engine bay",
@@ -71,7 +71,7 @@ export const encounters: Encounter[] = [
           hurt(run, 12);
           const name = findPart(run, random, 12, 0.8);
           return {
-            text: `The bay collapses on you, but you drag out something useful: ${name}.  The burn marks on the hull come from above.  Whatever shot you down was not on the ground.`,
+            text: `The bay came down on top of me, but I got something useful out: ${name}.  The burn marks on the hull are all on the top side, so whatever shot me down wasn't on the ground.`,
           };
         },
       },
@@ -81,7 +81,7 @@ export const encounters: Encounter[] = [
         apply(run) {
           gainScrap(run, 18);
           return {
-            text: "Seat frames, wiring, a kettle.  Your distress beacon is missing.  In its place is a printed receipt.",
+            text: "I got the seat frames, some wiring, and my kettle.  My distress beacon is gone, and somebody left a printed receipt where it was.",
           };
         },
       },
@@ -91,14 +91,14 @@ export const encounters: Encounter[] = [
     id: "choir",
     area: 0,
     title: "A circle of robots",
-    text: "Eleven dead robots sit in a circle around a radio.  Someone has cleaned the sand off them, recently.  The radio still has power.",
+    text: "There are eleven dead robots here, sitting in a circle around a radio.  Somebody's brushed the sand off them, and not long ago.  The radio still works.",
     choices: [
       {
         label: "Take the radio apart",
         effect: "Find 14 scrap",
         apply(run) {
           gainScrap(run, 14);
-          return { text: "It stops hissing.  The desert is very quiet." };
+          return { text: "I got some decent copper out of it.  It's a lot quieter around here without the hiss." };
         },
       },
       {
@@ -107,7 +107,7 @@ export const encounters: Encounter[] = [
         apply(run) {
           heal(run, 20);
           return {
-            text: "Under the static, a calm voice reads out arrival times.  Every flight is delayed.  You sit in the gap in the circle until your joints stop creaking.",
+            text: "There's a voice under the static reading out arrival times, and every flight is delayed.  I sat down with the dead robots and listened while I fixed what I could reach.",
           };
         },
       },
@@ -117,7 +117,7 @@ export const encounters: Encounter[] = [
     id: "mold",
     area: 1,
     title: "The empty mold",
-    text: "A casting mold stands open on the line, still warm.  You step up to it.  It is exactly your size, down to the dent in your left shoulder.",
+    text: "There's a casting mold open on the line, still warm.  I stood the robot next to it and it's an exact match, including the dent in the left shoulder.",
     choices: [
       {
         label: "Stand in it",
@@ -125,7 +125,7 @@ export const encounters: Encounter[] = [
         apply(run) {
           heal(run, 35);
           return {
-            text: "The arms come down, gently, and fill your cracks with fresh metal.  A display lights up: REVISION ACCEPTED.",
+            text: "Some arms came down and filled the cracks in my frame with new metal.  Then a display lit up: REVISION ACCEPTED.  I don't know what they think they're revising.",
           };
         },
       },
@@ -135,7 +135,7 @@ export const encounters: Encounter[] = [
         apply(run) {
           gainScrap(run, 26);
           return {
-            text: "Good steel.  Behind the mold is a rack with forty more, each a little different.  Yours is the newest.",
+            text: "It's good steel.  There were forty more molds on a rack behind it, all slightly different, and mine's the newest.",
           };
         },
       },
@@ -145,7 +145,7 @@ export const encounters: Encounter[] = [
     id: "drill",
     area: 1,
     title: "The slag tunnel",
-    text: "A drainage tunnel runs under the furnaces and comes out near the main gate.  It would save you a fight.  It is also glowing.",
+    text: "There's a drainage tunnel under the furnaces that comes out by the main gate.  It would get me past a fight, if I don't mind wading through hot slag.",
     choices: [
       {
         label: "Run through it",
@@ -153,7 +153,7 @@ export const encounters: Encounter[] = [
         apply(run) {
           hurt(run, 24);
           return {
-            text: "You come out smoking.  On the wall by the exit, someone has scratched a tally of machines that made it through.  There are two marks.",
+            text: "I made it, but I'm still smoking.  Somebody's been keeping a tally by the exit of the machines that got through, and there were only two marks on it.",
             stops: 2,
           };
         },
@@ -165,7 +165,7 @@ export const encounters: Encounter[] = [
     id: "causeway",
     area: 2,
     title: "The drowned causeway",
-    text: "The road ahead is under water and the water is under several thousand volts.  A row of insulated crates sits just within jumping distance.",
+    text: "The road's under water here, and the water's live.  There's a row of insulated crates that I could probably jump between.",
     choices: [
       {
         label: "Jump across",
@@ -173,13 +173,13 @@ export const encounters: Encounter[] = [
         apply(run, random) {
           if (random() < 0.5) {
             return {
-              text: "Crate, crate, crate, road.  Halfway over, you notice that the crates have been spaced to match your stride.",
+              text: "I made it over.  The crates were spaced exactly right for this robot's stride, which can't be an accident.",
               stops: 2,
             };
           }
           hurt(run, 28);
           return {
-            text: "The last crate rolls.  You wake up on the far side of a very long second, back where you started, still twitching.",
+            text: "The last crate rolled and I went in.  I came to back where I started, and the robot's still twitching.",
           };
         },
       },
@@ -189,7 +189,7 @@ export const encounters: Encounter[] = [
         apply(run, random) {
           const name = findPart(run, random, 13, 1);
           return {
-            text: `Inside the third crate, packed in clean foam: ${name}.  The label reads: FOR COLLECTION.`,
+            text: `The third crate had a part in it, packed in clean foam: ${name}.  The label says FOR COLLECTION.`,
           };
         },
       },
@@ -199,7 +199,7 @@ export const encounters: Encounter[] = [
     id: "lighthouse",
     area: 2,
     title: "The relay lighthouse",
-    text: "A tower of dishes turns slowly in the rain.  All of them point straight up.  On the ground floor, a console shows a map of the sky, crowded with red dots in perfect orbits.",
+    text: "This tower's covered in dishes, all pointing straight up.  There's a console on the ground floor with a map of the sky on it, and it's full of red dots in very neat orbits.",
     choices: [
       {
         label: "Watch the dots",
@@ -207,7 +207,7 @@ export const encounters: Encounter[] = [
         apply(run) {
           heal(run, 30);
           return {
-            text: "One dot is marked with a time and a ship's name.  The ship is yours.  The time is when you were hit.  The dots are labeled PICKETS, and beside them: NOT MINE.",
+            text: "One of the dots has my ship's name next to it, and the time I got hit.  The label on the whole lot says PICKETS, and somebody's added NOT MINE.",
           };
         },
       },
@@ -217,7 +217,7 @@ export const encounters: Encounter[] = [
         apply(run) {
           gainScrap(run, 30);
           return {
-            text: "The tower stops turning.  After a moment, a small speaker by the door says, in a flat voice: that is all right.",
+            text: "The tower stopped turning when I pulled the motors.  Then a screen by the door lit up and said THAT IS ALL RIGHT, so I guess somebody's watching.",
           };
         },
       },
@@ -227,7 +227,7 @@ export const encounters: Encounter[] = [
     id: "lounge",
     area: 3,
     title: "The departure lounge",
-    text: "Four hundred seats, all clean.  Four hundred cups of coffee, all fresh.  A robot with no weapons is replacing them, one at a time.  It has worn a groove in the floor.",
+    text: "There are four hundred clean seats in here, with a fresh cup of coffee at every one.  An unarmed robot is going around replacing the cups, and it's been at it long enough to wear a groove in the floor.",
     choices: [
       {
         label: "Sit down",
@@ -235,7 +235,7 @@ export const encounters: Encounter[] = [
         apply(run) {
           heal(run, 45);
           return {
-            text: "It brings you a cup.  You have nowhere to put it.  It waits until you pretend, and then it moves on, a little faster than before.",
+            text: "It brought me a cup.  I can't drink it from inside the cockpit, but I held on to it until the robot moved along, and I got some repairs done while I was sitting there.",
           };
         },
       },
@@ -245,7 +245,7 @@ export const encounters: Encounter[] = [
         apply(run, random) {
           const name = findPart(run, random, 16, 1);
           return {
-            text: `Sixty-one years of umbrellas, and one ${name}, with today's date on the tag.`,
+            text: `It was mostly umbrellas.  There was one useful part, though: ${name}.  The tag has today's date on it.`,
           };
         },
       },
@@ -254,7 +254,7 @@ export const encounters: Encounter[] = [
   {
     id: "bench",
     title: "A maintenance bench",
-    text: "An automated repair bench, powered and stocked.  A sign says STAFF ONLY.  Someone has crossed out STAFF.",
+    text: "There's an automatic repair bench here, and it still has power.  The sign says STAFF ONLY, but somebody's crossed out STAFF.",
     choices: [
       {
         label: "Repair your most damaged part",
@@ -265,11 +265,11 @@ export const encounters: Encounter[] = [
             .sort((a, b) => partCondition(a) - partCondition(b))[0];
           if (worst === undefined) {
             return {
-              text: "The bench looks you over, finds nothing to repair, and sounds almost disappointed.",
+              text: "The bench checked me over and couldn't find anything to repair.",
             };
           }
           worst.durability = modelOf(worst).durability;
-          return { text: `The bench goes to work.  Your ${modelOf(worst).name} is as good as new.` };
+          return { text: `The bench did a good job.  My ${modelOf(worst).name} is as good as new.` };
         },
       },
       {
@@ -277,7 +277,7 @@ export const encounters: Encounter[] = [
         effect: "Recover 30 SI",
         apply(run) {
           heal(run, 30);
-          return { text: "The welds are better than yours." };
+          return { text: "These welds are a lot better than mine." };
         },
       },
     ],
@@ -285,7 +285,7 @@ export const encounters: Encounter[] = [
   {
     id: "kiosk",
     title: "A vending kiosk",
-    text: "It plays a jingle when you come near.  Most of the slots are empty.  The remaining stock is not food.",
+    text: "It started playing a jingle when I got close.  It's nearly empty, and what's left isn't food.",
     choices: [
       {
         label: "Buy the wrapped part",
@@ -293,7 +293,7 @@ export const encounters: Encounter[] = [
         cost: 20,
         apply(run, random) {
           const name = findPart(run, random, 13, 1);
-          return { text: `It drops into the tray with a clang: ${name}.` };
+          return { text: `It dropped into the tray: ${name}.  I've paid more for worse.` };
         },
       },
       {
@@ -305,10 +305,10 @@ export const encounters: Encounter[] = [
           if (random() < 0.4) {
             hurt(run, 10);
             return {
-              text: `You get ${amount} scrap.  You also get hit by the door, for 10 damage.  The jingle does not stop.`,
+              text: `I got ${amount} scrap out of it.  Then the door swung open and hit me for 10 damage.`,
             };
           }
-          return { text: `${amount} scrap falls out.  The jingle does not stop.` };
+          return { text: `I got ${amount} scrap out of it.  The jingle's still going.` };
         },
       },
       leave,
@@ -317,7 +317,7 @@ export const encounters: Encounter[] = [
   {
     id: "sleeper",
     title: "A sleeping machine",
-    text: "A robot stands in an alcove with its lights off.  Its parts look better than yours.  It is probably not as dead as it seems.",
+    text: "There's a robot standing in an alcove with its lights off.  Its parts look better than mine, but I don't think it's dead.",
     choices: [
       {
         label: "Take a part, carefully",
@@ -327,13 +327,13 @@ export const encounters: Encounter[] = [
           if (random() < 0.4) {
             hurt(run, 22);
             return {
-              text: `You have ${name} halfway off when it wakes and swings, once.  Then it goes back to sleep.`,
+              text: `I had the part halfway off when the robot woke up and hit me.  It went straight back to sleep, so I took the part anyway: ${name}.`,
             };
           }
           const reaction = mayHintAtHelp(run.area)
-            ? "The robot's lights flicker, and it turns slightly, to make the next bolt easier to reach."
-            : "The robot's lights flicker, and go out again.";
-          return { text: `You remove ${name}.  ${reaction}` };
+            ? "The robot's lights flickered, and then it turned a little so that I could reach the next bolt."
+            : "The robot's lights flickered and went out again.";
+          return { text: `I got a part off it: ${name}.  ${reaction}` };
         },
       },
       leave,
@@ -342,7 +342,7 @@ export const encounters: Encounter[] = [
   {
     id: "smith",
     title: "A roadside welder",
-    text: "A stationary arm, bolted to a truck bed, waves you over.  It holds up a price list.",
+    text: "There's a welding arm bolted to a truck bed, and it's waving me over.  It has a price list.",
     choices: [
       {
         label: "Pay for a full repair",
@@ -350,7 +350,7 @@ export const encounters: Encounter[] = [
         cost: 14,
         apply(run) {
           heal(run, 70);
-          return { text: "It works quickly, and pats you on the head when it is done." };
+          return { text: "It works fast.  It patted the robot on the head when it was done." };
         },
       },
       {
@@ -358,7 +358,7 @@ export const encounters: Encounter[] = [
         effect: "The usual price",
         apply(run) {
           buyRepair(run, maxSi(run));
-          return { text: "It takes your scrap, counts it twice, and does honest work." };
+          return { text: "It counted my scrap twice, but the work's good." };
         },
       },
       leave,
