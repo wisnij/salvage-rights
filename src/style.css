@@ -989,6 +989,18 @@ dd {
   background: #7d9294;
 }
 
+.choose .plate.dangerous:not(.selected) {
+  background: var(--danger);
+}
+
+.plate.dangerous:not(.selected) .face {
+  background: #4a1a10;
+}
+
+.plate.dangerous:not(.selected) .status {
+  color: #ff9c8b;
+}
+
 .plate .long {
   font-size: 13px;
   white-space: normal;

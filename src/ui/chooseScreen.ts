@@ -87,9 +87,10 @@ function details(run: Run, option: StopOption | null): HTMLElement {
 
 function plate(option: StopOption, selected: boolean, onClick: () => void): HTMLButtonElement {
   const fight = option.type === "fight";
+  const dangerous = fight && findEnemy(option.enemy).rank === "elite";
   const button = h(
     "button",
-    { class: `plate ready ${selected ? "selected" : ""}`, onclick: onClick },
+    { class: `plate ready ${selected ? "selected" : ""} ${dangerous ? "dangerous" : ""}`, onclick: onClick },
     h("div", { class: "bar face" }),
     h(
       "span",
