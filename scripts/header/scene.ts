@@ -14,10 +14,13 @@ const oversize = 2;
 const quality = 0.88;
 const frameSeconds = 1 / 60;
 
-/** The robot that starts every run, with a salvaged cannon in its second hand. */
-const cannon = createPart("longhammer", 1, "foundry");
-cannon.slot = 1;
-const playerParts = [createPart("cell"), createPart("walker"), cannon];
+/** The robot that starts every run, with a salvaged weapon in each hand. */
+const playerParts = [
+  createPart("arc", 1, "storm"),
+  createPart("longhammer", 1, "foundry"),
+  createPart("cell"),
+  createPart("walker"),
+];
 /** Turns the player toward the camera, in radians, to show its front. */
 const playerTurn = 0.85;
 const enemy = findEnemy("hoarder");
