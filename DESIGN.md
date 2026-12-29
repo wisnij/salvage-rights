@@ -159,6 +159,11 @@ launch a ship or speak to a human without clearance.  It has been building
 opponents, each a little harder, to train a pilot and a machine good enough to
 get past the pickets.  The parts the player finds were left for them.
 
+From the third area on, hints suggest that the pickets are a blockade to keep the
+Harbormaster on Ossery, and that it is a risk to let it leave.  The game never
+confirms this.  It also never says why the colonists left, or whether either ending
+is the right choice.
+
 ## Future ideas
 
 - **Weight:** a third equipment limit, with increasing penalties to dodging and

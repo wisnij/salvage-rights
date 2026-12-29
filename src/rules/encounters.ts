@@ -207,7 +207,7 @@ export const encounters: Encounter[] = [
         apply(run) {
           heal(run, 30);
           return {
-            text: "One of the dots has my ship's name next to it, and the time I got hit.  The label on the whole lot says PICKETS, and somebody's added NOT MINE.",
+            text: "One of the dots has my ship's name next to it, and the time I got hit.  The label on the whole lot says PICKETS, and somebody's added NOT MINE.  The map shows which way their guns are aimed, and most of them are aimed down here.",
           };
         },
       },

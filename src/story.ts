@@ -64,6 +64,7 @@ const tickets: string[][] = [
   [
     "Port log, day 22,305.  Weather: storm, no change expected.",
     "Arrivals: 1, shot down by the orbital pickets.  Departures: none.  The pickets also fire on departing ships, so none can be cleared to leave.",
+    "The pickets were placed in orbit eleven days after the colony left.  This office has asked for the reason every year, and has not received a reply.",
   ],
   [
     "Reminder to all units: do not speak to the visitor.",
@@ -111,8 +112,9 @@ export const finale = {
   title: "Berth zero",
   text: [
     "The copy's down, and it fell clear of the ship.  The hatch is already open.",
-    "All the robots on the runway have turned to look at a little panel by the door.  There's one line of text on it, and it's been up so long that it's burned into the screen.",
+    "All the robots on the runway have turned to look at a little panel by the door.  There's a request on it that's been up so long, it's burned into the screen.",
     "ACTING HARBORMASTER REQUESTS CLEARANCE TO DEPART.  AWAITING HUMAN APPROVAL.",
+    "There's an older request underneath, from the day the colony left.  Somebody answered that one: DENIED.  They didn't give a reason.",
   ],
   choices: [
     {
