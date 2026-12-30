@@ -1,9 +1,11 @@
 // Combat rules.  This module has no knowledge of the interface or graphics.
 
+import type { BoardId } from "./boards.ts";
 import {
   bySlot,
   fitsPower,
   freeSlot,
+  isFailing,
   isWorking,
   modelOf,
   partCondition,
@@ -92,6 +94,20 @@ export const rules = {
   steamAt: 80,
   steamHeat: 10,
 
+  /** The effects of control boards. */
+  counterpunchDelay: 0.22,
+  afterburnerSeconds: 2,
+  afterburnerCharge: 3,
+  hotBarrelsDamage: 1.5,
+  redlineCharge: 0.6,
+  bareKnucklesDamage: 5,
+  hardPullDamage: 12,
+  deepMagazineShots: 2,
+  chainBlastDamage: 8,
+  wornInCharge: 2,
+  slagHeartDamage: 35,
+  stormCallerDamage: 10,
+
   lastStandSeconds: 6,
   lastStandCharge: 2,
   lastStandSi: 10,
@@ -110,6 +126,8 @@ export interface FighterSpec {
   shockTaken?: number;
   /** Multiplies the damage of this fighter's weapons. */
   damageDealt?: number;
+  /** The control boards that change its rules.  Only the player's do anything. */
+  boards?: BoardId[];
   /** How many weapons it can carry.  The default is 2. */
   weaponSlots?: number;
   /** An evade this long before the hit is perfect. */
@@ -161,6 +179,8 @@ export interface Fighter extends FighterSpec {
   evadeAge: number;
   /** True once the present evade was found to be perfect or not. */
   evadeJudged: boolean;
+  /** True if the present evade was perfect. */
+  evadePerfect: boolean;
   /** While this is above 0, it has lost its balance and cannot act. */
   openLeft: number;
   /** While this is above 0, it cannot be put off balance so easily. */
@@ -181,6 +201,10 @@ interface Shot {
   secondsLeft: number;
   /** The same for all shots that were fired together. */
   volley: number;
+  /** The component that fired it.  The fist has none. */
+  source: Part | null;
+  /** Multiplies its damage. */
+  factor: number;
 }
 
 /** The next attack that reaches the player. */
@@ -229,6 +253,7 @@ export type FightEvent =
       reason: "dodged" | "evaded" | "aim";
     }
   | { type: "destroyed"; side: Side; part: Part }
+  | { type: "board"; side: Side; board: BoardId; damage: number }
   | { type: "torn"; side: Side; part: Part; fate: TornFate }
   | { type: "finish"; side: Side }
   | { type: "emptied"; side: Side; part: Part }
@@ -301,6 +326,7 @@ export function createFighter(spec: FighterSpec): Fighter {
     swap: null,
     evadeAge: Infinity,
     evadeJudged: true,
+    evadePerfect: false,
     openLeft: 0,
     steadyLeft: 0,
     blinded: false,
@@ -355,14 +381,23 @@ export function armorOf(fighter: Fighter): number {
 }
 
 /** How fast weapons charge, where 1 is the normal rate. */
+export function hasBoard(fighter: Fighter, board: BoardId): boolean {
+  return fighter.boards?.includes(board) ?? false;
+}
+
 export function chargeRate(fighter: Fighter): number {
   if (fighter.shutdown || fighter.ventLeft > 0 || fighter.openLeft > 0) {
     return 0;
   }
   const hotFraction =
     Math.max(0, fighter.heat - rules.hotAt) / (rules.maxHeat - rules.hotAt);
+  const heatFactor = hasBoard(fighter, "redline")
+    ? 1 + hotFraction * rules.redlineCharge
+    : 1 - hotFraction * (1 - rules.chargeRateAtMaxHeat);
+  const burning = hasBoard(fighter, "afterburner") && fighter.evadeAge < rules.afterburnerSeconds;
   return (
-    (1 - hotFraction * (1 - rules.chargeRateAtMaxHeat)) *
+    heatFactor *
+    (burning ? rules.afterburnerCharge : 1) *
     (fighter.lastStand !== null ? rules.lastStandCharge : 1) *
     (generatorOf(fighter)?.chargeRate ?? rules.chargeRateWithoutGenerator) *
     product(modulesOf(fighter).map((m) => m.chargeRate))
@@ -404,7 +439,8 @@ export function canVent(fighter: Fighter): boolean {
 
 /** True if venting now would also hit the enemy with steam. */
 export function canSteam(fighter: Fighter): boolean {
-  return canVent(fighter) && fighter.heat >= rules.steamAt;
+  const from = hasBoard(fighter, "steamValve") ? rules.hotAt : rules.steamAt;
+  return canVent(fighter) && fighter.heat >= from;
 }
 
 /** True while a fighter cannot act or defend itself. */
@@ -554,6 +590,7 @@ export class Fight {
     if (weapon.aim !== null) {
       this.threatKeys.set(this.volley, weapon.aim);
     }
+    const hotBarrels = hasBoard(fighter, "hotBarrels") && fighter.heat > rules.hotAt;
     weapon.charge = 0;
     weapon.aim = null;
     for (let i = 0; i < weapon.model.shots; i++) {
@@ -563,6 +600,8 @@ export class Fight {
         target,
         secondsLeft: flightSeconds + i * rules.shotSpacing,
         volley: this.volley,
+        source: weapon.part,
+        factor: hotBarrels ? rules.hotBarrelsDamage : 1,
       });
     }
     this.events.push({
@@ -617,9 +656,11 @@ export class Fight {
     if (this.winner !== null || !isOpen(enemy) || player.shutdown || player.tearLeft > 0) {
       return false;
     }
-    return target === "frame"
-      ? enemy.si <= enemy.maxSi * rules.finishAt
-      : this.isLoose(target);
+    if (target === "frame") {
+      return enemy.si <= enemy.maxSi * rules.finishAt;
+    }
+    const magnet = hasBoard(player, "magnet") && modelOf(target).kind === "weapon";
+    return this.isLoose(target) || (magnet && isValidTarget(enemy, target));
   }
 
   tear(target: Target): boolean {
@@ -659,7 +700,10 @@ export class Fight {
           ...createWeapon(part),
           charge: 1,
           shotsLeft:
-            model.chargeSeconds >= rules.slowWeaponSeconds ? rules.heldShotsIfSlow : rules.heldShots,
+            (model.chargeSeconds >= rules.slowWeaponSeconds
+              ? rules.heldShotsIfSlow
+              : rules.heldShots) +
+            (hasBoard(player, "deepMagazine") ? rules.deepMagazineShots : 0),
         };
       }
     }
@@ -685,6 +729,17 @@ export class Fight {
     }
     this.events.push({ type: "torn", side: "enemy", part, fate });
     this.lostPart(part);
+    if (hasBoard(player, "hardPull")) {
+      this.strike(rules.hardPullDamage, "hardPull");
+    }
+  }
+
+  /** Damage to the frame of the enemy that a board does, not a shot. */
+  private strike(damage: number, board: BoardId): void {
+    const { enemy } = this;
+    const siDamage = damage - this.hitShield("enemy", damage, false);
+    enemy.si = Math.max(0, enemy.si - siDamage);
+    this.events.push({ type: "board", side: "enemy", board, damage: siDamage });
   }
 
   /** Fits a component into a slot of the player that is empty or destroyed. */
@@ -760,6 +815,9 @@ export class Fight {
       weapon.aim = null;
     }
     enemy.evadeLeft = 0;
+    if (enemy.openLeft <= 0 && hasBoard(this.player, "stormCaller")) {
+      this.strike(rules.stormCallerDamage, "stormCaller");
+    }
     enemy.openLeft = Math.max(enemy.openLeft, seconds);
     this.tally.opens += 1;
     this.events.push({ type: "opened", side: "enemy", seconds, cause });
@@ -781,6 +839,7 @@ export class Fight {
     fighter.evadeCooldown = legs.evadeCooldown;
     fighter.evadeAge = 0;
     fighter.evadeJudged = false;
+    fighter.evadePerfect = false;
     this.events.push({ type: "evade", side });
     this.addHeat(side, rules.evadeHeat);
     return true;
@@ -886,9 +945,10 @@ export class Fight {
         weapon.aim = null;
         continue;
       }
+      const worn = weapon.part !== null && isFailing(weapon.part) && hasBoard(fighter, "wornIn");
       weapon.charge = Math.min(
         1,
-        weapon.charge + gained / weapon.model.chargeSeconds,
+        weapon.charge + (gained * (worn ? rules.wornInCharge : 1)) / weapon.model.chargeSeconds,
       );
       if (weapon.aim !== null && canFire(fighter, weapon)) {
         weapon.aim.secondsLeft -= seconds;
@@ -1000,6 +1060,10 @@ export class Fight {
         weapon.aim = null;
       }
       this.events.push({ type: "shutdown", side });
+      if (hasBoard(fighter, "slagHeart")) {
+        this.strike(rules.slagHeartDamage, "slagHeart");
+        this.open(rules.openAfterFall, "steam", true);
+      }
     }
   }
 
@@ -1014,7 +1078,7 @@ export class Fight {
     if (reason !== null) {
       this.events.push({ type: "missed", side, weapon, target, reason });
       if (reason === "evaded") {
-        this.judgeEvade(defenderSide);
+        this.judgeEvade(defenderSide, shot);
       }
       return;
     }
@@ -1032,6 +1096,7 @@ export class Fight {
       this.random() < (sensorsOf(this[side])?.critChance ?? 0);
 
     let factor =
+      shot.factor *
       typeFactor(defender, weapon) *
       (critical ? rules.critFactor : 1) *
       (this[side].damageDealt ?? 1);
@@ -1043,7 +1108,9 @@ export class Fight {
     if (side === "enemy" && weapon.id === punch.id) {
       factor *= rules.enemyPunchFactor;
     }
-    const base = target === "frame" ? weapon.frameDamage : weapon.partDamage;
+    const base =
+      (target === "frame" ? weapon.frameDamage : weapon.partDamage) +
+      (weapon.id === punch.id ? this.bareKnuckles(side) : 0);
     const armor = weapon.ignoresArmor === true ? 0 : armorOf(defender);
     const full = base * factor;
     const damage = Math.max(Math.min(1, full), full - armor);
@@ -1075,14 +1142,47 @@ export class Fight {
     }
   }
 
-  /** The first shot of an attack decides if an evade was perfect. */
-  private judgeEvade(side: Side): void {
+  private bareKnuckles(side: Side): number {
     const fighter = this[side];
-    if (side !== "player" || fighter.evadeJudged) {
+    if (!hasBoard(fighter, "bareKnuckles")) {
+      return 0;
+    }
+    const guns = fighter.parts.filter((p) => isWorking(p) && modelOf(p).kind === "weapon").length;
+    return Math.max(0, (fighter.weaponSlots ?? 2) - guns) * rules.bareKnucklesDamage;
+  }
+
+  /** The first shot of an attack decides if an evade was perfect. */
+  private judgeEvade(side: Side, shot: Shot): void {
+    if (side !== "player") {
       return;
     }
+    const fighter = this[side];
+    if (!fighter.evadeJudged) {
+      this.judgeFirst(shot);
+    }
+    // Every shot of a burst flies back, but a fist does not.
+    if (fighter.evadePerfect && shot.weapon.tears !== true && hasBoard(fighter, "returnFire")) {
+      this.strike(shot.weapon.frameDamage, "returnFire");
+    }
+  }
+
+  private judgeFirst(shot: Shot): void {
+    const fighter = this.player;
     fighter.evadeJudged = true;
     this.tally.evades += 1;
+    if (hasBoard(fighter, "counterpunch")) {
+      this.volley += 1;
+      this.shots.push({
+        side: "player",
+        weapon: punch,
+        target: shot.source ?? "frame",
+        secondsLeft: rules.counterpunchDelay,
+        volley: this.volley,
+        source: null,
+        factor: 1,
+      });
+      this.events.push({ type: "board", side: "enemy", board: "counterpunch", damage: 0 });
+    }
     if (fighter.evadeAge > (fighter.perfectSeconds ?? rules.perfectSeconds)) {
       return;
     }
@@ -1091,8 +1191,9 @@ export class Fight {
       fighter.evadeCooldown,
       (legsOf(fighter)?.evadeCooldown ?? 0) / 2,
     );
+    fighter.evadePerfect = true;
     this.tally.perfects += 1;
-    this.events.push({ type: "perfect", side });
+    this.events.push({ type: "perfect", side: "player" });
     this.open(rules.openAfterPerfect, "perfect");
   }
 
@@ -1192,6 +1293,9 @@ export class Fight {
       weapon.charge = 0.45;
       this.events.push({ type: "interrupted", side, weapon });
       if (side === "enemy") {
+        if (hasBoard(this.player, "backfire")) {
+          this.strike(weapon.model.frameDamage * weapon.model.shots, "backfire");
+        }
         this.open(rules.openAfterInterrupt, "interrupt");
       }
     } else {
@@ -1215,6 +1319,14 @@ export class Fight {
     this.events.push({ type: "destroyed", side, part });
     if (side === "enemy") {
       this.lostPart(part);
+      if (hasBoard(this.player, "chainBlast")) {
+        this.events.push({ type: "board", side: "enemy", board: "chainBlast", damage: 0 });
+        for (const other of [...this.enemy.parts]) {
+          if (isWorking(other)) {
+            this.damagePart("enemy", other, rules.chainBlastDamage);
+          }
+        }
+      }
     }
   }
 

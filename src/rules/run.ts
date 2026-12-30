@@ -5,6 +5,7 @@ import { findDifficulty, type DifficultyId } from "./difficulty.ts";
 import { encounters } from "./encounters.ts";
 import { enemyDesigns, findEnemy, type EnemyDesign, type Habits } from "./enemies.ts";
 import type { Fight, FighterSpec, Random } from "./fight.ts";
+import { boardScrap, chooseBoards, findBoard, type BoardId } from "./boards.ts";
 import {
   assignSlots,
   bySlot,
@@ -70,6 +71,8 @@ export interface FightOption {
   si: number;
   parts: Part[];
   spares: Part[];
+  /** The control boards that the player gets for winning. */
+  boards: BoardId[];
 }
 
 export interface EncounterOption {
@@ -102,6 +105,10 @@ export interface Run {
   spares: Part[];
   /** Parts from the last fight that the player has not dealt with yet. */
   salvage: Part[];
+  /** Installed control boards. */
+  boards: BoardId[];
+  /** Boards from the last fight that the player has not dealt with yet. */
+  newBoards: BoardId[];
   levels: Record<UpgradeId, number>;
   options: StopOption[];
   /** Enemies and encounters that have already appeared. */
@@ -129,6 +136,8 @@ export function startRun(random: Random, difficulty: DifficultyId = "normal"): R
     parts: assignSlots([createPart("cell"), createPart("walker")]),
     spares: [],
     salvage: [],
+    boards: [],
+    newBoards: [],
     levels: { hull: 0, plating: 0, mount: 0, bay: 0, rack: 0 },
     options: [],
     seen: [],
@@ -153,6 +162,11 @@ export function slotsFor(run: Run, kind: PartKind): number {
     default:
       return 1;
   }
+}
+
+/** How many control boards fit.  Each area that is behind the player adds one. */
+export function boardSlots(run: Run): number {
+  return 3 + run.area;
 }
 
 export function spareSlots(run: Run): number {
@@ -228,6 +242,26 @@ export function stow(run: Run, part: Part): string | null {
   }
   part.slot = null;
   run.spares.push(part);
+  return null;
+}
+
+/** Installs a board that was just found, in place of another one or in a free slot. */
+export function installBoard(run: Run, id: BoardId, replaced: BoardId | null): string | null {
+  if (!run.newBoards.includes(id)) {
+    return "You do not have this board";
+  }
+  const rest = run.boards.filter((other) => other !== replaced);
+  if (rest.length >= boardSlots(run)) {
+    return "There is no free slot";
+  }
+  run.boards = [...rest, id];
+  run.newBoards = run.newBoards.filter((other) => other !== id);
+  return null;
+}
+
+export function scrapBoard(run: Run, id: BoardId): string | null {
+  run.newBoards = run.newBoards.filter((other) => other !== id);
+  gainScrap(run, boardScrap);
   return null;
 }
 
@@ -328,6 +362,7 @@ function createFightOption(
   run: Run,
   design: EnemyDesign,
   random: Random,
+  boards: BoardId[] = [],
 ): FightOption {
   const partIds = [...design.parts];
   // Some enemies carry an unexpected part, which keeps salvage surprising.
@@ -359,6 +394,7 @@ function createFightOption(
       }),
     ),
     spares: (design.spares ?? []).map((id) => createPart(id, 1, design.style)),
+    boards,
   };
 }
 
@@ -367,8 +403,19 @@ export function createOptions(run: Run, random: Random): StopOption[] {
   if (isBossStop(run)) {
     return local
       .filter((enemy) => enemy.rank === "boss")
-      .map((enemy) => createFightOption(run, enemy, random));
+      .map((enemy) =>
+        createFightOption(run, enemy, random, enemy.board === undefined ? [] : [enemy.board]),
+      );
   }
+
+  const firstStop = run.area === 0 && run.stop === 0;
+  const offered: BoardId[] = [];
+  const takeBoards = (count: number, related: boolean): BoardId[] => {
+    // The first fight has enough to learn without them.
+    const chosen = firstStop ? [] : chooseBoards(count, run.boards, offered, related, random);
+    offered.push(...chosen);
+    return chosen;
+  };
 
   const options: StopOption[] = [];
   const normal = local.filter((enemy) => enemy.rank === "normal");
@@ -381,7 +428,7 @@ export function createOptions(run: Run, random: Random): StopOption[] {
       break;
     }
     pool.splice(pool.indexOf(enemy), 1);
-    options.push(createFightOption(run, enemy, random));
+    options.push(createFightOption(run, enemy, random, takeBoards(1, options.length === 0)));
   }
 
   const elite = local.find(
@@ -395,13 +442,12 @@ export function createOptions(run: Run, random: Random): StopOption[] {
     ),
     random,
   );
-  const firstStop = run.area === 0 && run.stop === 0;
   // The elite waits until later in the first area, when the player has a weapon.
   const offerElite =
     elite !== undefined &&
     (run.area === 0 ? run.stop === 2 : random() < 0.45);
   if (offerElite) {
-    options.push(createFightOption(run, elite, random));
+    options.push(createFightOption(run, elite, random, takeBoards(2, true)));
   } else if (encounter !== undefined && !firstStop) {
     options.push({ type: "encounter", encounter: encounter.id });
   }
@@ -416,6 +462,7 @@ export function playerSpec(run: Run): FighterSpec {
     armor: run.levels.plating,
     parts: run.parts,
     spares: run.spares,
+    boards: run.boards,
     weaponSlots: slotsFor(run, "weapon"),
     perfectSeconds: findDifficulty(run.difficulty).perfectSeconds,
   };
@@ -488,6 +535,7 @@ export function finishFight(
   for (const part of [...run.parts, ...run.spares]) {
     part.durability = Math.ceil(part.durability);
   }
+  run.newBoards = [...option.boards];
   run.phase = "workshop";
   if (design.rank !== "boss") {
     moveOn(run, random);
@@ -515,8 +563,16 @@ export function finishEncounter(
   moveOn(run, random, stops);
 }
 
-/** Breaks down unclaimed salvage and returns to the route. */
+/**
+ * Breaks down unclaimed salvage and returns to the route.  Boards that still fit
+ * are installed.
+ */
 export function leaveWorkshop(run: Run): void {
+  for (const board of [...run.newBoards]) {
+    if (installBoard(run, board, null) !== null) {
+      scrapBoard(run, board);
+    }
+  }
   for (const part of [...run.salvage]) {
     breakDown(run, part);
   }
@@ -544,6 +600,16 @@ export function parseRun(text: string | null): Run | null {
         option.type === "fight" ? [...option.parts, ...option.spares] : [],
       ),
     ];
+    // Runs that were saved before there were boards have none.
+    run.boards ??= [];
+    run.newBoards ??= [];
+    for (const option of run.options) {
+      if (option.type === "fight") {
+        option.boards ??= [];
+        option.boards.forEach(findBoard); // Throws if one no longer exists.
+      }
+    }
+    [...run.boards, ...run.newBoards].forEach(findBoard);
     parts.forEach(modelOf); // Throws if a component no longer exists.
     // Older runs have no slots, and used the order of the parts instead.
     parts.forEach((part) => (part.slot ??= null));

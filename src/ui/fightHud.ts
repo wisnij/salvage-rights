@@ -34,6 +34,7 @@ import {
   type Part,
   type PartKind,
 } from "../rules/parts.ts";
+import { findBoard } from "../rules/boards.ts";
 import type { Point } from "../scene/stage.ts";
 import { Bar, h, setText, svg } from "./dom.ts";
 
@@ -604,6 +605,12 @@ export class FightHud {
         break;
       case "lightningWarning":
         this.storm = event.seconds;
+        break;
+      case "board":
+        this.float(locate(event.side, "frame"), findBoard(event.board).name, "board");
+        if (event.damage > 0) {
+          this.float(locate(event.side, "frame"), `${Math.round(event.damage)}`, "enemy");
+        }
         break;
       case "perfect":
         this.float(locate(event.side, "frame"), "Perfect!", "critical");

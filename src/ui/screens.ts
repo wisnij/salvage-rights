@@ -1,6 +1,7 @@
 // The screens between fights, apart from the workshop.
 
 import { areaAt } from "../rules/areas.ts";
+import { findBoard } from "../rules/boards.ts";
 import { difficulties, findDifficulty, type DifficultyId } from "../rules/difficulty.ts";
 import { findEncounter, type Choice } from "../rules/encounters.ts";
 import type { Run } from "../rules/run.ts";
@@ -167,6 +168,7 @@ export function endScreen(
     ["Machines defeated", `${run.stats.fightsWon}`],
     ["Perfect evades", `${run.stats.perfects}`],
     ["Parts torn off", `${run.stats.tears}`],
+    ["Control boards", run.boards.map((id) => findBoard(id).name).join(", ") || "None"],
     ["Time in combat", `${minutes} min ${seconds} s`],
   ];
   return h(

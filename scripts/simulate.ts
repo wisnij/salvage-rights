@@ -1,6 +1,7 @@
 // Plays whole runs with simple automated players, to check the balance.
 // Usage: npm run simulate -- [runs per player] [novice|average|expert] [easy|normal|hard]
 
+import { findBoard } from "../src/rules/boards.ts";
 import { areaAt } from "../src/rules/areas.ts";
 import { findDifficulty } from "../src/rules/difficulty.ts";
 import { findEncounter } from "../src/rules/encounters.ts";
@@ -18,6 +19,7 @@ import {
   shotHeat,
   type Random,
   type Target,
+  type Weapon,
 } from "../src/rules/fight.ts";
 import { isWorking, modelOf, partCondition, type Part } from "../src/rules/parts.ts";
 import { EnemyPilot } from "../src/rules/pilot.ts";
@@ -28,9 +30,11 @@ import {
   buyUpgrade,
   enemyHabits,
   enemySpec,
+  boardSlots,
   equip,
   finishEncounter,
   finishFight,
+  installBoard,
   leaveWorkshop,
   maxSi,
   partsOfKind,
@@ -90,6 +94,7 @@ function playFight(run: Run, option: FightOption, skill: Skill, random: Random):
   const pilot = new EnemyPilot(enemyHabits(run, design), random);
   const { player, enemy } = fight;
   let wait = skill.reaction;
+  const considered = new Set<Weapon>();
   let judged: object | null = null;
   let evadeAt: number | null = null;
   let opening = 0;
@@ -154,9 +159,13 @@ function playFight(run: Run, option: FightOption, skill: Skill, random: Random):
       const next = player.weapons
         .filter((w) => canRush(player, w) && player.heat + rushHeat(player, w) + shotHeat(player, w) < 78)
         .sort((a, b) => b.model.frameDamage * b.model.shots - a.model.frameDamage * a.model.shots)[0];
-      if (next !== undefined && random() < skill.rushes) {
-        fight.rush("player", next);
-        wait = 0.2;
+      // Once for each time that a weapon charges.
+      if (next !== undefined && !considered.has(next)) {
+        considered.add(next);
+        if (random() < skill.rushes) {
+          fight.rush("player", next);
+          wait = 0.2;
+        }
       }
       continue;
     }
@@ -178,6 +187,7 @@ function playFight(run: Run, option: FightOption, skill: Skill, random: Random):
       target = working[0]?.part ?? "frame";
     }
     fight.fire("player", weapon, target);
+    considered.delete(weapon);
     wait = skill.reaction;
   }
   return fight;
@@ -190,7 +200,12 @@ function worth(part: Part): number {
     : 0;
 }
 
-function useWorkshop(run: Run): void {
+function useWorkshop(run: Run, random: () => number): void {
+  for (const id of [...run.newBoards]) {
+    const full = run.boards.length >= boardSlots(run);
+    const old = run.boards[Math.floor(random() * run.boards.length)] ?? null;
+    installBoard(run, id, full ? old : null);
+  }
   for (let pass = 0; pass < 3; pass++) {
     for (const part of [...run.salvage, ...run.spares].sort((a, b) => worth(b) - worth(a))) {
       const { kind } = modelOf(part);
@@ -226,6 +241,8 @@ function useWorkshop(run: Run): void {
 const runs = Number(process.argv[2] ?? 150);
 const only = process.argv[3];
 const difficulty = findDifficulty(process.argv[4] ?? "normal");
+/** Boards to start with, separated by commas, to measure one build. */
+const startingBoards = (process.argv[5] ?? "").split(",").filter(Boolean).map((id) => findBoard(id).id);
 for (const skill of skills.filter((s) => only === undefined || s.name === only)) {
   const deaths = new Map<string, number>();
   const reached = [0, 0, 0, 0];
@@ -239,6 +256,7 @@ for (const skill of skills.filter((s) => only === undefined || s.name === only))
   for (let i = 0; i < runs; i++) {
     const random = seeded(i * 7919 + 17);
     const run = startRun(random, difficulty.id);
+    run.boards = [...startingBoards];
     let lastArea = -1;
     while (run.phase !== "lost" && run.phase !== "won") {
       if (run.area !== lastArea) {
@@ -272,7 +290,7 @@ for (const skill of skills.filter((s) => only === undefined || s.name === only))
         }
       }
       if (run.phase === "workshop") {
-        useWorkshop(run);
+        useWorkshop(run, random);
         leaveWorkshop(run);
       }
     }

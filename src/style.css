@@ -1025,6 +1025,77 @@ dd {
   color: var(--ink);
 }
 
+/* Control boards.  The color of the square shows what a board goes with. */
+
+.board {
+  color: var(--ink-soft);
+}
+
+.board strong {
+  color: var(--ink);
+}
+
+.board em {
+  color: var(--action);
+  font-style: normal;
+}
+
+.chip-icon {
+  display: inline-block;
+  flex: none;
+  width: 11px;
+  height: 11px;
+  margin-right: 7px;
+  background: var(--ink);
+}
+
+.chip-icon.evade {
+  background: #7ad8ff;
+}
+
+.chip-icon.heat {
+  background: #f0813a;
+}
+
+.chip-icon.fist {
+  background: #f2b63c;
+}
+
+.chip-icon.wreck {
+  background: #ff5a45;
+}
+
+.chip-icon.boss {
+  background: #d59bff;
+}
+
+.board-card {
+  padding: 10px 12px;
+}
+
+.board-card .row {
+  justify-content: flex-start;
+  gap: 0;
+}
+
+.board-card .buttons {
+  margin-top: 8px;
+}
+
+.note {
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+
+.partner {
+  color: var(--action);
+}
+
+.board-name {
+  display: block;
+  line-height: 1.15;
+}
+
 .choose .plate {
   height: 52px;
 }
@@ -1403,6 +1474,10 @@ dd {
 .float.critical {
   color: #ffe05a;
   font-size: 27px;
+}
+
+.float.board {
+  color: #d9b3ff;
 }
 
 .float.good {

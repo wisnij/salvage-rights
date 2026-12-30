@@ -1,5 +1,6 @@
 // Where the player deals with salvage, repairs, and upgrades.
 
+import { boardScrap, findBoard, partnerOf, type BoardId } from "../rules/boards.ts";
 import {
   failingAt,
   kindNames,
@@ -11,17 +12,20 @@ import {
   type PartKind,
 } from "../rules/parts.ts";
 import {
+  boardSlots,
   breakDown,
   buyPartRepair,
   buyRepair,
   buyUpgrade,
   equip,
+  installBoard,
   maxSi,
   needsPartRepair,
   partsOfKind,
   partRepairPrice,
   planEquip,
   repairPrice,
+  scrapBoard,
   scrapValue,
   slotsFor,
   spareSlots,
@@ -30,6 +34,7 @@ import {
   upgrades,
   type Run,
 } from "../rules/run.ts";
+import { firstBoard } from "../story.ts";
 import { facts } from "./describe.ts";
 import { Bar, h } from "./dom.ts";
 
@@ -39,6 +44,17 @@ export interface WorkshopActions {
   /** Called after every change, to save and to update the robot. */
   changed(sound: "part" | "repair"): void;
   leave(): void;
+}
+
+function boardCard(id: BoardId, ...more: (Node | false)[]): HTMLElement {
+  const board = findBoard(id);
+  return h(
+    "div",
+    { class: "part board-card" },
+    h("div", { class: "row" }, h("span", { class: `chip-icon ${board.family}` }), h("strong", {}, board.name)),
+    h("p", {}, board.effect),
+    ...more,
+  );
 }
 
 export class Workshop {
@@ -53,7 +69,8 @@ export class Workshop {
   constructor(run: Run, actions: WorkshopActions) {
     this.run = run;
     this.actions = actions;
-    this.open = run.salvage[0] ?? null;
+    // A new board comes first, so keep the salvage below it closed.
+    this.open = run.newBoards.length > 0 ? null : (run.salvage[0] ?? null);
     this.draw();
   }
 
@@ -146,6 +163,13 @@ export class Workshop {
   private partSections(): HTMLElement[] {
     const { run } = this;
     const sections: HTMLElement[] = [];
+    if (run.newBoards.length > 0) {
+      sections.push(
+        h("h3", {}, run.newBoards.length === 1 ? "New control board" : "New control boards"),
+        ...(run.boards.length === 0 ? [h("p", { class: "note" }, firstBoard)] : []),
+        ...run.newBoards.map((id) => this.newBoardRow(id)),
+      );
+    }
     if (run.salvage.length > 0) {
       sections.push(h("h3", {}, "Salvage"), ...run.salvage.map((part) => this.partRow(part, "salvage")));
     }
@@ -161,11 +185,39 @@ export class Workshop {
         );
       }
     }
+    if (run.boards.length > 0) {
+      sections.push(
+        h("h3", {}, `Control boards, ${run.boards.length} of ${boardSlots(run)}`),
+        ...run.boards.map((id) => boardCard(id)),
+      );
+    }
     sections.push(
       h("h3", {}, `Spares, ${run.spares.length} of ${spareSlots(run)}`),
       ...run.spares.map((part) => this.partRow(part, "spare")),
     );
     return sections;
+  }
+
+  private newBoardRow(id: BoardId): HTMLElement {
+    const { run } = this;
+    const partner = partnerOf(id, run.boards);
+    const button = (text: string, action: () => string | null, strong = false) =>
+      h("button", { class: strong ? "small strong" : "small", onclick: () => this.attempt(action) }, text);
+    const free = run.boards.length < boardSlots(run);
+    return boardCard(
+      id,
+      partner !== undefined && h("p", { class: "partner" }, `Goes with ${partner.name}.`),
+      h(
+        "div",
+        { class: "buttons" },
+        ...(free
+          ? [button("Install", () => installBoard(run, id, null), true)]
+          : run.boards.map((old) =>
+              button(`Replace ${findBoard(old).name}`, () => installBoard(run, id, old)),
+            )),
+        button(`Scrap for ${boardScrap}`, () => scrapBoard(run, id)),
+      ),
+    );
   }
 
   private partRow(part: Part, place: "salvage" | "equipped" | "spare"): HTMLElement {

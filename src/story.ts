@@ -12,6 +12,10 @@ export const prologue = [
   "So I dug up one of their dead robots near the crash and got it running.  It has no guns, but the fists work.",
 ];
 
+/** The pilot, on finding a control board for the first time. */
+export const firstBoard =
+  "There's a working control board in this one.  I can wire it into mine and get the same trick out of it.";
+
 export const areaIntros: Record<Area["id"], string> = {
   scrapfields:
     "There's sixty-one years of wreckage out here, and something has sorted it all into heaps.  Small robots are working on the piles, and a few of them just stopped to look at me.",

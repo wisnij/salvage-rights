@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import type { Area } from "../rules/areas.ts";
 import type { EnemyDesign } from "../rules/enemies.ts";
+import type { BoardId } from "../rules/boards.ts";
 import {
   isOpen,
   otherSide,
@@ -276,6 +277,9 @@ export class Stage {
           this.effects.addShake(0.25);
         }
         break;
+      case "board":
+        this.showBoard(event.board, robot, other);
+        break;
       case "rushed": {
         const position = robot.muzzlePosition(event.weapon);
         this.effects.sparks(position, 0xff8a3a, 14, 4);
@@ -349,6 +353,30 @@ export class Stage {
         break;
       }
       default:
+        break;
+    }
+  }
+
+  /** Shows a control board at work.  The enemy is the target. */
+  private showBoard(board: BoardId, enemy: RobotModel, player: RobotModel): void {
+    const at = enemy.targetPosition("frame");
+    switch (board) {
+      case "counterpunch":
+        player.startLunge(0.22);
+        break;
+      case "returnFire":
+        this.effects.beam(player.targetPosition("frame"), at, 0xffffff, 0.06, 0.18);
+        this.effects.sparks(at, 0xffd58a, 14, 5);
+        enemy.hitFlash("frame", 8);
+        break;
+      case "stormCaller":
+        this.effects.bolt(at.clone().setY(14), at, 0x9fd8ff);
+        this.effects.flash(at, 0x9fd8ff, 60);
+        enemy.hitFlash("frame", 10);
+        break;
+      default:
+        this.effects.explosion(at, board === "slagHeart" ? 1.6 : 0.8);
+        enemy.hitFlash("frame", 12);
         break;
     }
   }

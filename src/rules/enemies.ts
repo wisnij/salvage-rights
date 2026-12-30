@@ -1,5 +1,6 @@
 // The robots that the player meets.
 
+import type { BoardId } from "./boards.ts";
 import type { Origin, PartKind } from "./parts.ts";
 
 /** How an enemy behaves in a fight. */
@@ -32,6 +33,8 @@ export interface EnemyDesign {
   armor: number;
   parts: string[];
   spares?: string[];
+  /** The control board that a boss carries. */
+  board?: BoardId;
   thermalTaken?: number;
   shockTaken?: number;
   style: Origin;
@@ -151,6 +154,7 @@ export const enemyDesigns: EnemyDesign[] = [
     si: 132,
     armor: 0,
     parts: ["longhammer", "rattler", "breaker", "drum", "slab", "treads", "optics"],
+    board: "magnet",
     style: "scrap",
     size: 1.45,
     description:
@@ -244,6 +248,7 @@ export const enemyDesigns: EnemyDesign[] = [
     armor: 1,
     parts: ["sunspot", "thumper", "drum", "loop", "treads", "optics"],
     thermalTaken: 0.4,
+    board: "slagHeart",
     style: "foundry",
     size: 1.55,
     description: "It pours the Foundry's castings, and carries a plasma lobber and a mortar.",
@@ -334,6 +339,7 @@ export const enemyDesigns: EnemyDesign[] = [
     armor: 0,
     parts: ["arc", "stillwater", "hornet", "bulb", "loop", "skirt", "bubble"],
     shockTaken: 0.5,
+    board: "stormCaller",
     style: "storm",
     size: 1.45,
     description: "The last working relay in the Stormworks.  It has a shield and three weapons.",

@@ -2,6 +2,7 @@
 
 import { Sound } from "./audio.ts";
 import { areaAt, stopsPerArea } from "./rules/areas.ts";
+import { findBoard, type BoardId } from "./rules/boards.ts";
 import { findEnemy } from "./rules/enemies.ts";
 import { findDifficulty, type DifficultyId } from "./rules/difficulty.ts";
 import {
@@ -127,6 +128,19 @@ const tips = {
     ],
   },
 } as const;
+
+/** What the player's control boards do, for the pause dialog. */
+function boardList(ids: BoardId[]): Node[] {
+  return ids.map(findBoard).map((board) =>
+    h(
+      "p",
+      { class: "board" },
+      h("span", { class: `chip-icon ${board.family}` }),
+      h("strong", {}, `${board.name}: `),
+      board.effect,
+    ),
+  );
+}
 
 class Game {
   private readonly ui = find("ui", HTMLDivElement);
@@ -598,7 +612,7 @@ class Game {
 
   private showPaused(): void {
     this.showOverlay(
-      dialog("Paused", [], [
+      dialog("Paused", boardList(this.currentRun().boards), [
         h("button", { class: "primary", onclick: () => this.resumeFight() }, "Resume"),
         this.soundButton(),
         h(
@@ -806,6 +820,13 @@ class Game {
         break;
       case "emptied":
         sound.ratchet();
+        break;
+      case "board":
+        if (event.board === "stormCaller") {
+          sound.thunder();
+        } else if (event.damage > 0) {
+          sound.hit(event.damage, false);
+        }
         break;
       case "perfect":
       case "opened":
