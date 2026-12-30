@@ -7,6 +7,7 @@ import {
   canUse,
   canVent,
   chargeRate,
+  flightTime,
   isOffBalance,
   rules,
   sensorsOf,
@@ -74,11 +75,13 @@ export class EnemyPilot {
     this.delay = this.nextDelay();
     const hurry = fight.hurry ? trickRules.playDeadAim : 1;
     fight.hurry = false;
-    fight.aim("enemy", weapon, this.chooseTarget(fight), this.aimSeconds(fight, weapon) * hurry);
+    fight.aim("enemy", weapon, this.chooseTarget(fight), this.aimSeconds(fight, weapon, hurry));
   }
 
-  private aimSeconds({ player, enemy }: Fight, weapon: Weapon): number {
-    const seconds = weapon.model.aimSeconds * this.habits.aimFactor * (enemy.blinded ? rules.blindedAim : 1);
+  private aimSeconds({ player, enemy }: Fight, weapon: Weapon, hurry = 1): number {
+    const factor = this.habits.aimFactor * (enemy.blinded ? rules.blindedAim : 1) * hurry;
+    const shortest = rules.shortestWarning - flightTime(weapon.model);
+    const seconds = Math.max(shortest, weapon.model.aimSeconds * factor);
     return seconds + (sensorsOf(player)?.warningSeconds ?? 0);
   }
 

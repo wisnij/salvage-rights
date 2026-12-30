@@ -597,13 +597,14 @@ export function enemySpec(run: Run, option: FightOption): FighterSpec {
     thermalTaken: design.thermalTaken,
     shockTaken: design.shockTaken,
     damageDealt: difficulty.enemyDamage * areaAt(run.area).enemyDamage,
+    haste: difficulty.enemyHaste,
     steadySeconds: difficulty.steadySeconds,
   };
 }
 
 /** How an enemy behaves at the difficulty of this run. */
 export function enemyHabits(run: Run, design: EnemyDesign): Habits {
-  const { aimTime, attackDelay, trickPace } = findDifficulty(run.difficulty);
+  const { aimTime, attackDelay, trickPace, extraAims, extraEvades } = findDifficulty(run.difficulty);
   const { shotsFaced, shotsEvaded, frameShots, partShots } = run.stats;
   const share = (part: number, all: number, low: number, high: number): number =>
     Math.min(high, Math.max(low, all > 0 ? part / all : low));
@@ -614,9 +615,11 @@ export function enemyHabits(run: Run, design: EnemyDesign): Habits {
           frameFocus: share(frameShots, frameShots + partShots, 0.3, 0.75),
         }
       : {};
+  const habits = { ...design.habits, ...copied };
   return {
-    ...design.habits,
-    ...copied,
+    ...habits,
+    aimsAtOnce: habits.aimsAtOnce + extraAims,
+    evades: habits.evades > 0 ? habits.evades + extraEvades : 0,
     // The first enemy of a run has nothing but normal attacks.
     trick: run.area === 0 && run.stop === 0 ? undefined : design.trick,
     trickPace,

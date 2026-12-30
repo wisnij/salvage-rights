@@ -1,9 +1,10 @@
 // Plays whole runs with simple automated players, to check the balance.
 // Usage: npm run simulate -- [runs per player] [novice|average|expert] [easy|normal|hard]
+//        [boards to start with] [set of random numbers]
 
-import { findBoard } from "../src/rules/boards.ts";
+import { findBoard, type BoardId } from "../src/rules/boards.ts";
 import { areaAt } from "../src/rules/areas.ts";
-import { findDifficulty } from "../src/rules/difficulty.ts";
+import { findDifficulty, type DifficultyId } from "../src/rules/difficulty.ts";
 import { findEncounter } from "../src/rules/encounters.ts";
 import { findEnemy } from "../src/rules/enemies.ts";
 import {
@@ -287,12 +288,14 @@ function useWorkshop(run: Run, random: () => number): void {
   buyRepair(run, maxSi(run));
 }
 
-const runs = Number(process.argv[2] ?? 150);
-const only = process.argv[3];
-const difficulty = findDifficulty(process.argv[4] ?? "normal");
-/** Boards to start with, separated by commas, to measure one build. */
-const startingBoards = (process.argv[5] ?? "").split(",").filter(Boolean).map((id) => findBoard(id).id);
-for (const skill of skills.filter((s) => (only === undefined ? s.only === undefined : s.name === only))) {
+/** Plays whole runs.  Another `set` has other random numbers. */
+function simulate(
+  skill: Skill,
+  difficulty: DifficultyId,
+  runs: number,
+  startingBoards: BoardId[],
+  set: number,
+): void {
   const deaths = new Map<string, number>();
   const reached = [0, 0, 0, 0];
   const seconds = [0, 0, 0, 0];
@@ -303,8 +306,8 @@ for (const skill of skills.filter((s) => (only === undefined ? s.only === undefi
   const totals: Record<string, number> = {};
   const used: Record<string, number> = {};
   for (let i = 0; i < runs; i++) {
-    const random = seeded(i * 7919 + 17);
-    const run = startRun(random, difficulty.id);
+    const random = seeded(i * 7919 + 17 + set * 10000019);
+    const run = startRun(random, difficulty);
     run.boards = [...startingBoards];
     let lastArea = -1;
     while (run.phase !== "lost" && run.phase !== "won") {
@@ -348,7 +351,7 @@ for (const skill of skills.filter((s) => (only === undefined ? s.only === undefi
   }
   const percent = (n: number) => `${Math.round((100 * n) / runs)}%`;
   console.log(
-    `${skill.name}, ${difficulty.id}: won ${percent(won)}, reached areas ${reached.map(percent).join(" ")}, ` +
+    `${skill.name}, ${difficulty}: won ${percent(won)}, reached areas ${reached.map(percent).join(" ")}, ` +
       `seconds per fight ${seconds.map((s, a) => Math.round(s / Math.max(1, fights[a]!))).join(" ")}, ` +
       `fighting ${Math.round(total / runs / 60)} min per run`,
   );
@@ -359,5 +362,28 @@ for (const skill of skills.filter((s) => (only === undefined ? s.only === undefi
   );
   console.log(
     `  deaths: ${[...deaths].sort((a, b) => b[1] - a[1]).map(([id, n]) => `${id} ${n}`).join(", ")}`,
+  );
+}
+
+function findSkill(name: string): Skill {
+  const skill = skills.find((s) => s.name === name);
+  if (skill === undefined) {
+    throw new Error(`Unknown skill: ${name}`);
+  }
+  return skill;
+}
+
+const [first, second, third, fourth, fifth] = process.argv.slice(2);
+const players =
+  second === undefined ? skills.filter((s) => s.only === undefined) : [findSkill(second)];
+/** Boards to start with, separated by commas, to measure one build. */
+const startingBoards = (fourth ?? "").split(",").filter(Boolean).map((id) => findBoard(id).id);
+for (const skill of players) {
+  simulate(
+    skill,
+    findDifficulty(third ?? "normal").id,
+    Number(first ?? 150),
+    startingBoards,
+    Number(fifth ?? 0),
   );
 }

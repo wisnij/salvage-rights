@@ -22,6 +22,8 @@ Requires Node.js 22.18 or later.
 - `npm run simulate`: play many runs with simulated players of three skill
   levels, to check the balance.  Add `-- 500 expert hard` to choose the number of
   runs, the skill, and the difficulty.
+- `npm run targets`: check the balance targets in `DESIGN.md`.  This uses almost all
+  processor cores, for about a minute on a fast computer.
 - `npm run header`: render the image at the top of this file again, for example
   after a change to the graphics.  This needs Chrome or Chromium.  If it is not
   found, set `CHROME` to its path.

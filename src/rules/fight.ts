@@ -93,6 +93,9 @@ export const rules = {
   /** What the loss of a component does to an enemy. */
   lostRadiatorHeat: 35,
   blindedAim: 1.4,
+  /** Every shot is announced at least this long before it hits, so that a person can react. */
+  shortestWarning: 1,
+
   /** An evade is called safe if it ends at least this long after the attack. */
   evadeMargin: 0.05,
 
@@ -139,6 +142,8 @@ export interface FighterSpec {
   shockTaken?: number;
   /** Multiplies the damage of this fighter's weapons. */
   damageDealt?: number;
+  /** Multiplies how fast its weapons charge.  The default is 1. */
+  haste?: number;
   /** The control boards that change its rules.  Only the player's do anything. */
   boards?: BoardId[];
   /** How many weapons it can carry.  The default is 2. */
@@ -372,7 +377,7 @@ export function createFighter(spec: FighterSpec): Fighter {
     tearLeft: 0,
     lastStand: null,
     hadLastStand: false,
-    haste: 1,
+    haste: spec.haste ?? 1,
   };
   fighter.shield = maxShield(fighter);
   return fighter;
@@ -885,7 +890,7 @@ export class Fight {
   private rise(): void {
     const { enemy } = this;
     enemy.si = enemy.maxSi * trickRules.riseSi;
-    enemy.haste = trickRules.riseCharge;
+    enemy.haste *= trickRules.riseCharge;
     enemy.steadyLeft = 0;
     for (const weapon of enemy.weapons) {
       weapon.charge = canUse(enemy, weapon) ? 1 : weapon.charge;

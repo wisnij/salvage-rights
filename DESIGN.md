@@ -174,13 +174,31 @@ starts that stop again.
 
 The player picks Easy, Normal, or Hard at the start of a run, and it stays the same
 until the run ends.  Normal is the reference for all numbers.  Difficulty changes
-the enemies: their SI, the damage they deal, how long they aim before they fire, how
-long they wait between attacks and tricks, and how long they keep their balance.  It
-also changes how exact a perfect evade must be.  Hard also hides the hint about how to
-defeat each enemy.  The parts and the prices do not change.
+the enemies: their SI, the damage they deal, how fast their weapons charge, how long they
+aim before they fire, how long they wait between attacks and tricks, and how long they
+keep their balance.  It also changes how exact a perfect evade must be.  The parts and the
+prices do not change.
 
-Easy should let a new player finish a run, so enemies deal less than half of their
-normal damage.  The simulated novice wins about 90% of runs on Easy.
+On Hard, enemies can also aim one more weapon at the same time, and they evade more
+often.  Hard hides the hint about how to defeat each enemy.
+
+**Balance targets:** each difficulty is made for one skill level.  The simulated player of
+that level should win this share of runs, give or take 5 points:
+
+| Difficulty | Player | Wins |
+|---|---|---|
+| Easy | Novice | 85% |
+| Normal | Average | 75% |
+| Hard | Expert | 50% |
+
+`npm run targets` checks this.  Run it after each change to the balance.
+Other combinations of player and difficulty are useful to compare, but have no targets.
+
+**Timing limits:** the simulated players do not need time to react, so they do not show
+when the game becomes too fast for a person.  These limits apply to every difficulty:
+
+- A shot is announced at least 1 second before it hits.
+- The window for a perfect evade is at least 0.4 seconds.
 
 ## Between fights
 
