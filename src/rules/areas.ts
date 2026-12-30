@@ -43,7 +43,7 @@ export const areas: readonly Area[] = [
     rule: "Lightning strikes whichever robot is hotter.",
     conditions: { ...calm, coolingFactor: 1.1, lightningEvery: 14 },
     enemySi: 1.25,
-    enemyDamage: 1.3,
+    enemyDamage: 1.1,
   },
   {
     id: "port",
@@ -52,7 +52,7 @@ export const areas: readonly Area[] = [
     rule: "Dock drones slowly repair enemy components.",
     conditions: { ...calm, enemyPartRepair: 0.45 },
     enemySi: 1.4,
-    enemyDamage: 1.55,
+    enemyDamage: 1.65,
   },
 ];
 

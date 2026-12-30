@@ -51,7 +51,9 @@ when its SI reaches zero, apart from the last stand below.  Each component has i
 | Sensors | Improve accuracy against components | Many shots at components miss | It also aims more slowly |
 | Module | A special ability, such as a shield | The ability is gone | The same |
 
-The player always has a punch, which cannot be destroyed.  Enemies have one too.
+The player always has a punch, which cannot be destroyed.  Enemies have one too.  It is
+weak while they have a weapon, and strong when they have none left, so that a disarmed
+enemy is still dangerous.
 
 ### Timing
 
@@ -176,8 +178,8 @@ long they wait between attacks and tricks, and how long they keep their balance.
 also changes how exact a perfect evade must be.  Hard also hides the hint about how to
 defeat each enemy.  The parts and the prices do not change.
 
-Easy should let a new player finish a run, so enemies deal only half of their normal
-damage.  The simulated novice wins about 90% of runs on Easy.
+Easy should let a new player finish a run, so enemies deal less than half of their
+normal damage.  The simulated novice wins about 90% of runs on Easy.
 
 ## Between fights
 

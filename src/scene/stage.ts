@@ -59,6 +59,11 @@ export interface Region {
   right: number;
 }
 
+/** The parts that are still on a robot.  Others were thrown off when they broke. */
+function attached(parts: Part[]): Part[] {
+  return parts.filter((p) => isWorking(p) || ["legs", "generator"].includes(modelOf(p).kind));
+}
+
 export class Stage {
   readonly effects = new Effects();
   private readonly renderer: THREE.WebGLRenderer;
@@ -368,7 +373,7 @@ export class Stage {
         if (event.side === "player") {
           this.showPlayerParts(fight);
         } else {
-          robot.setParts(fight.enemy.parts);
+          robot.setParts(attached(fight.enemy.parts));
         }
         this.effects.sparks(robot.targetPosition(event.swap.incoming), 0xbfffd8, 16, 3);
         break;
@@ -459,10 +464,7 @@ export class Stage {
     this.effects.addShake(0.4);
     const arrive = (): void => {
       enemy.receive(part);
-      // Without the parts that were shot off, or they would come back.
-      enemy.setParts(
-        fight.enemy.parts.filter((p) => isWorking(p) || ["legs", "generator"].includes(modelOf(p).kind)),
-      );
+      enemy.setParts(attached(fight.enemy.parts));
     };
     if (object === null) {
       arrive();
@@ -498,7 +500,7 @@ export class Stage {
   private showPlayerParts(fight: Fight): void {
     const held = fight.player.weapons[0];
     this.player.setParts(
-      fight.player.parts,
+      attached(fight.player.parts),
       held?.shotsLeft === undefined ? null : held.part,
     );
   }

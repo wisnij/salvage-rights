@@ -87,10 +87,18 @@ export const rules = {
   slowWeaponSeconds: 7,
   tornModuleSi: 10,
 
+  /** A Tender drone stops after it has repaired this much SI in a fight. */
+  mostSiRepair: 25,
+
   /** What the loss of a component does to an enemy. */
   lostRadiatorHeat: 35,
   blindedAim: 1.4,
+  /** An evade is called safe if it ends at least this long after the attack. */
+  evadeMargin: 0.05,
+
+  /** An enemy without any weapon puts all its power into its fist. */
   enemyPunchFactor: 0.6,
+  disarmedPunchFactor: 1.2,
 
   rushFrom: 0.5,
   rushHeatPerSecond: 6,
@@ -109,7 +117,8 @@ export const rules = {
   deepMagazineShots: 2,
   chainBlastDamage: 8,
   wornInCharge: 2,
-  slagHeartDamage: 35,
+  slagHeartDamage: 20,
+  slagHeartOpen: 1.5,
   stormCallerDamage: 10,
 
   lastStandSeconds: 6,
@@ -134,6 +143,8 @@ export interface FighterSpec {
   boards?: BoardId[];
   /** How many weapons it can carry.  The default is 2. */
   weaponSlots?: number;
+  /** How many modules it can carry.  The default is 1. */
+  moduleSlots?: number;
   /** An evade this long before the hit is perfect. */
   perfectSeconds?: number;
   /** How long it keeps its balance after it was open. */
@@ -532,9 +543,12 @@ export class Fight {
   trick: ActiveTrick | null = null;
   /** A component of the player that the enemy has now. */
   stolen: Part | null = null;
+  private stolenFrom: number | null = null;
   /** The enemy aims its next attack faster. */
   hurry = false;
   private hasRisen = false;
+  /** SI that the player's Tender drone has repaired. */
+  private siRepaired = 0;
   private readonly random: Random;
   /** The uids of components that came loose while the enemy was open. */
   private readonly loosened = new Set<number>();
@@ -612,6 +626,12 @@ export class Fight {
       (next, threat) => (next === null || threat.first < next.first ? threat : next),
       null,
     );
+  }
+
+  /** True if an evade that starts now lasts until the whole attack is over. */
+  isSafeToEvade(threat: Threat): boolean {
+    const lasts = legsOf(this.player)?.evadeSeconds ?? 0;
+    return threat.evadable && threat.last <= lasts - rules.evadeMargin;
   }
 
   /** Moves the fight forward.  Does nothing once the fight is over. */
@@ -704,6 +724,8 @@ export class Fight {
     weapon.charge = 1;
     this.aim("enemy", weapon, target, seconds);
     weapon.aim!.flurry = { left: trickRules.flurryAttacks, perfects: 0 };
+    // The player needs a chance to evade the first attack too.
+    this.player.evadeCooldown = Math.min(this.player.evadeCooldown, seconds / 2);
     this.announce("flurry");
   }
 
@@ -836,6 +858,7 @@ export class Fight {
     player.parts = player.parts.filter((p) => p !== part);
     player.weapons = player.weapons.filter((w) => w.part !== part);
     player.stuns.delete(part.uid);
+    this.stolenFrom = part.slot;
     part.slot = stolenSlot;
     enemy.parts.push(part);
     enemy.weapons.push({ ...createWeapon(part), charge: 0.5 });
@@ -856,6 +879,7 @@ export class Fight {
     enemy.shutdown = false;
     enemy.openLeft = 0;
     enemy.evadeLeft = 0;
+    this.shots = [];
   }
 
   private rise(): void {
@@ -950,12 +974,13 @@ export class Fight {
       this.throwBack(part);
       return;
     }
-    if (part === this.stolen) {
+    const own = part === this.stolen;
+    if (own) {
       this.stolen = null;
     }
 
     let fate: TornFate = "kept";
-    if (this.fit(part)) {
+    if (this.fit(part, own)) {
       fate = "fitted";
     } else {
       this.haul.push(part);
@@ -1021,8 +1046,19 @@ export class Fight {
     this.events.push({ type: "board", side: "enemy", board, damage: this.hurtEnemy(damage) });
   }
 
-  /** Fits a component into a slot of the player that is empty or destroyed. */
-  private fit(part: Part): boolean {
+  /** True if the player has the power for one more component. */
+  private hasPowerFor(part: Part): boolean {
+    const { parts, swap } = this.player;
+    // Count a swap as if it was done, and a stolen weapon as if it was back.
+    const later = [swap?.incoming, this.stolen, part].filter((p) => p !== undefined && p !== null);
+    return fitsPower([...parts.filter((p) => isWorking(p) && p !== swap?.outgoing), ...later]);
+  }
+
+  /**
+   * Fits a component into a slot of the player that is empty or destroyed.  The
+   * player's own weapon goes back to its slot, and had its power already.
+   */
+  private fit(part: Part, own = false): boolean {
     const { player } = this;
     const { kind } = modelOf(part);
     if (player.swap !== null && modelOf(player.swap.incoming).kind === kind) {
@@ -1030,8 +1066,13 @@ export class Fight {
     }
     const same = player.parts.filter((p) => modelOf(p).kind === kind);
     const working = same.filter(isWorking);
-    const room = kind === "weapon" ? (player.weaponSlots ?? 2) : 1;
-    if (working.length >= room || !fitsPower([...player.parts.filter(isWorking), part])) {
+    const room =
+      kind === "weapon"
+        ? (player.weaponSlots ?? 2)
+        : kind === "module"
+          ? (player.moduleSlots ?? 1)
+          : 1;
+    if (working.length >= room || !(own || this.hasPowerFor(part))) {
       return false;
     }
     if (same.length >= room) {
@@ -1039,7 +1080,9 @@ export class Fight {
       player.parts = player.parts.filter((p) => p !== broken);
       player.weapons = player.weapons.filter((w) => w.part === null || w.part !== broken);
     }
-    part.slot = freeSlot(player.parts, kind);
+    const before = own ? this.stolenFrom : null;
+    const isFree = before !== null && !player.parts.some((p) => modelOf(p).kind === kind && p.slot === before);
+    part.slot = isFree ? before : freeSlot(player.parts, kind);
     player.parts.push(part);
     if (kind === "weapon") {
       this.addWeapon(player, { ...createWeapon(part), charge: 1 });
@@ -1199,8 +1242,12 @@ export class Fight {
       (sum, m) => sum + (m.repairPerSecond ?? 0),
       0,
     );
-    if (fighter.si > 0) {
-      fighter.si = Math.min(fighter.maxSi, fighter.si + repair * seconds);
+    // Not in the last stand, and not without end, or waiting would be free.
+    const left = side === "player" ? rules.mostSiRepair - this.siRepaired : Infinity;
+    if (repair > 0 && left > 0 && fighter.si > 0 && fighter.si < fighter.maxSi) {
+      const amount = Math.min(repair * seconds, left, fighter.maxSi - fighter.si);
+      fighter.si += amount;
+      this.siRepaired += side === "player" ? amount : 0;
     }
     if (side === "enemy") {
       for (const part of fighter.parts.filter(isWorking)) {
@@ -1359,6 +1406,9 @@ export class Fight {
         weapon.aim = null;
       }
       this.events.push({ type: "shutdown", side });
+      if (side === "enemy" && this.trick?.id === "grab") {
+        this.answer();
+      }
       if (side === "enemy" && this.trick?.id === "pour") {
         this.answer();
         this.hurtEnemy(trickRules.chokeDamage);
@@ -1366,7 +1416,7 @@ export class Fight {
       }
       if (hasBoard(fighter, "slagHeart")) {
         this.strike(rules.slagHeartDamage, "slagHeart");
-        this.open(rules.openAfterFall, "steam", true);
+        this.open(rules.slagHeartOpen, "steam", true);
       }
     }
   }
@@ -1413,7 +1463,8 @@ export class Fight {
       factor *= rules.openDamageTaken;
     }
     if (side === "enemy" && weapon.id === punch.id) {
-      factor *= rules.enemyPunchFactor;
+      const armed = this.enemy.parts.some((p) => isWorking(p) && modelOf(p).kind === "weapon");
+      factor *= armed ? rules.enemyPunchFactor : rules.disarmedPunchFactor;
     }
     const base =
       (target === "frame" ? weapon.frameDamage : weapon.partDamage) +
@@ -1694,6 +1745,8 @@ export class Fight {
   private updateWinner(): void {
     const { player, enemy } = this;
     if (this.isDown) {
+      // Nobody loses against an enemy that lies on the ground.
+      player.si = Math.max(player.si, 1);
       return;
     }
     if (enemy.si <= 0) {
@@ -1726,7 +1779,7 @@ export class Fight {
     }
     this.stolen = null;
     enemy.parts = enemy.parts.filter((part) => part !== stolen);
-    if (!this.fit(stolen)) {
+    if (!this.fit(stolen, true)) {
       this.haul.push(stolen);
     }
   }

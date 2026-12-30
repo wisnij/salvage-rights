@@ -72,7 +72,7 @@ interface Skill {
   /** Chance to know the answer to a trick. */
   answers: number;
   /** A player who only ever does one thing.  These should lose more than an average one. */
-  only?: "frame" | "rush" | "interrupt" | "evade";
+  only?: "frame" | "weapons" | "rush" | "interrupt" | "evade";
 }
 
 const skills: Skill[] = [
@@ -81,6 +81,7 @@ const skills: Skill[] = [
   { name: "expert", reaction: 0.55, evades: 0.8, vents: true, heatLimit: 80, aimsAtWeapons: 0.6, interrupts: true, perfect: 0.75, tears: 1, rushes: 0.7, answers: 0.85 },
   // Only used if they are named.
   { name: "frame", reaction: 0.9, evades: 0.45, vents: true, heatLimit: 85, aimsAtWeapons: 0.45, interrupts: false, perfect: 0.35, tears: 0.8, rushes: 0.4, answers: 0.5, only: "frame" },
+  { name: "weapons", reaction: 0.9, evades: 0.45, vents: true, heatLimit: 85, aimsAtWeapons: 0.45, interrupts: false, perfect: 0.35, tears: 0.8, rushes: 0.4, answers: 0.5, only: "weapons" },
   { name: "rush", reaction: 0.9, evades: 0.45, vents: true, heatLimit: 85, aimsAtWeapons: 0.45, interrupts: false, perfect: 0.35, tears: 0.8, rushes: 0.4, answers: 0.5, only: "rush" },
   { name: "interrupt", reaction: 0.9, evades: 0.45, vents: true, heatLimit: 85, aimsAtWeapons: 0.45, interrupts: false, perfect: 0.35, tears: 0.8, rushes: 0.4, answers: 0.5, only: "interrupt" },
   { name: "evade", reaction: 0.9, evades: 0.45, vents: true, heatLimit: 85, aimsAtWeapons: 0.45, interrupts: false, perfect: 0.35, tears: 0.8, rushes: 0.4, answers: 0.5, only: "evade" },
@@ -219,6 +220,8 @@ function playFight(run: Run, option: FightOption, skill: Skill, random: Random):
     }
     if (skill.only === "frame") {
       target = "frame";
+    } else if (skill.only === "weapons" && canAim) {
+      target = working[0]?.part ?? "frame";
     } else if (skill.only === "interrupt" && canAim) {
       target = aiming?.part ?? "frame";
       if (aiming === undefined && !isOpen(enemy)) {

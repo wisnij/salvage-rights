@@ -518,7 +518,7 @@ const modules: Omit<ModuleModel, "kind">[] = [
     power: 2,
     scrap: 18,
     repairPerSecond: 0.55,
-    blurb: "Slowly repairs SI during a fight.",
+    blurb: "Slowly repairs SI during a fight, up to 25.",
   },
   {
     id: "governor",

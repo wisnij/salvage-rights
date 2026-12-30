@@ -957,6 +957,15 @@ dd {
 
 /* Choosing a stop */
 
+/* The text can be tall, so its dark background grows with it. */
+.choose > .visor-bottom::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -34px -40px -40px;
+  background: linear-gradient(#04121800, #041218d9 34px);
+}
+
 .choose > .gap {
   display: flex;
   justify-content: space-between;
@@ -1649,6 +1658,11 @@ dd {
     bottom: 0;
     left: 0;
     width: 46%;
+  }
+
+  /* The dark side of the screen is enough here. */
+  .choose > .visor-bottom::before {
+    content: none;
   }
 
   .visor::before {

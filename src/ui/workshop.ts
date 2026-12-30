@@ -92,6 +92,10 @@ export class Workshop {
     si.set(run.si / maxSi(run));
     si.root.classList.toggle("low", run.si / maxSi(run) <= failingAt);
     const repair = repairPrice(run, maxSi(run));
+    // Boards that still fit are installed.
+    const extraBoards = Math.max(0, run.newBoards.length - (boardSlots(run) - run.boards.length));
+    const leftover =
+      extraBoards * boardScrap + run.salvage.reduce((sum, part) => sum + scrapValue(part), 0);
     const tabButton = (tab: "parts" | "upgrades", text: string) => {
       const button = h(
         "button",
@@ -151,9 +155,7 @@ export class Workshop {
         h(
           "button",
           { class: "primary", onclick: this.actions.leave },
-          run.salvage.length > 0
-            ? `Scrap the rest for ${run.salvage.reduce((sum, part) => sum + scrapValue(part), 0)}, and go`
-            : "Move on",
+          leftover > 0 ? `Scrap the rest for ${leftover}, and go` : "Move on",
         ),
       ),
     );

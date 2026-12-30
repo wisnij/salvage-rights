@@ -6,6 +6,7 @@ import { findBoard, type BoardId } from "./rules/boards.ts";
 import { findEnemy } from "./rules/enemies.ts";
 import { findDifficulty, type DifficultyId } from "./rules/difficulty.ts";
 import {
+  canEvade,
   canFire,
   canRush,
   canSteam,
@@ -95,13 +96,13 @@ const tips = {
     heading: "Your fist is ready",
     text: [
       "Weapons charge by themselves.  When one is ready, tap a part of the enemy to attack it.",
-      "Hitting the frame lowers the enemy's structural integrity (SI), and you win when it reaches zero.  Hitting a component can destroy it, which stops it working, but then you cannot salvage it.",
+      "Hitting the frame lowers the enemy's structural integrity (SI), and you win when it reaches zero.  If your fist breaks a component, it tears it off, and you can use it.  Most guns destroy it instead.",
     ],
   },
   perfect: {
     heading: "It is aiming at you",
     text: [
-      "The ring closes on the spot that it will hit.  Tap Evade before it lands, and the shot misses.",
+      "The ring closes on the spot that it will hit.  Tap Evade while the button is yellow, and the shot misses.",
       "If you wait until the button turns white, the enemy also loses its balance.  For a moment it cannot act, and hits on its frame do more damage.",
     ],
   },
@@ -170,8 +171,9 @@ class Game {
     });
     addEventListener("keydown", (event) => this.onKey(event));
     this.canvas.addEventListener("pointerdown", (event) => this.onTapScene(event));
-    addEventListener("pointerdown", () => {
-      // The end of a fight can be skipped after a moment.
+    // The end of a fight can be skipped after a moment.  This waits for the click,
+    // which would otherwise land on a button of the next screen.
+    addEventListener("click", () => {
       if (this.battle !== null && this.battle.ended > 1) {
         this.battle.ended = Infinity;
       }
@@ -518,8 +520,9 @@ class Game {
     if (winner !== null) {
       return null;
     }
-    if (battle.picked !== null && canFire(player, battle.picked)) {
-      return battle.picked;
+    const { picked } = battle;
+    if (picked !== null && player.weapons.includes(picked) && canFire(player, picked)) {
+      return picked;
     }
     return battle.ready.find((weapon) => canFire(player, weapon)) ?? null;
   }
@@ -701,7 +704,7 @@ class Game {
 
   /** Explains something once, the first time that it matters. */
   private showTip(id: keyof typeof tips): void {
-    if (this.battle === null || this.seenTips.has(id)) {
+    if (this.battle === null || this.battle.paused || this.seenTips.has(id)) {
       return;
     }
     this.seenTips.add(id);
@@ -725,7 +728,11 @@ class Game {
         battle.ready.push(weapon);
       }
     }
+    // Weapons can be stolen, or replaced by one that the player tore off.
     battle.ready = battle.ready.filter((weapon) => fight.player.weapons.includes(weapon));
+    if (battle.picked !== null && !fight.player.weapons.includes(battle.picked)) {
+      battle.picked = null;
+    }
     for (const event of fight.takeEvents()) {
       this.stage.handle(event, fight);
       battle.hud.handle(event);
@@ -772,11 +779,12 @@ class Game {
     if (!canWait) {
       this.showTip("fire");
     }
-    if (enemy.weapons.some((w) => w.aim !== null && w.aim.secondsLeft < w.aim.totalSeconds * 0.6)) {
+    const threat = fight.threat();
+    if (threat !== null && fight.isSafeToEvade(threat) && canEvade(player)) {
       this.showTip("perfect");
     } else if (isOpen(enemy) && enemy.parts.some((part) => fight.canTear(part))) {
       this.showTip("tear");
-    } else if (canSteam(player)) {
+    } else if (canSteam(player) && player.heat > rules.overheatAt) {
       this.showTip("steam");
     } else if (player.heat > 42) {
       this.showTip("heat");
@@ -891,6 +899,8 @@ class Game {
       case "perfect":
       case "opened":
       case "steam":
+        sound[event.type]();
+        break;
       case "interrupted":
         sound.interrupt();
         break;
@@ -926,6 +936,9 @@ class Game {
     const enemy = findEnemy(battle.option.enemy);
     finishFight(run, battle.option, battle.fight, Math.random);
     this.battle = null;
+    // The player may still be tapping, so the next screen ignores taps at first.
+    this.ui.inert = true;
+    setTimeout(() => (this.ui.inert = this.overlay.hasChildNodes()), 400);
     this.save();
     if (!won) {
       this.sound.lose();

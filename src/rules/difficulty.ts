@@ -32,7 +32,7 @@ export const difficulties: readonly Difficulty[] = [
     enemySi: 0.68,
     aimTime: 1.3,
     attackDelay: 2.2,
-    enemyDamage: 0.5,
+    enemyDamage: 0.45,
     perfectSeconds: 0.7,
     steadySeconds: 4,
     trickPace: 1.5,

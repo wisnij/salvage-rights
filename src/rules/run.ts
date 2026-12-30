@@ -270,6 +270,9 @@ export function installBoard(run: Run, id: BoardId, replaced: BoardId | null): s
   if (!run.newBoards.includes(id)) {
     return "You do not have this board";
   }
+  if (run.boards.includes(id)) {
+    return "This board is already installed";
+  }
   const rest = run.boards.filter((other) => other !== replaced);
   if (rest.length >= boardSlots(run)) {
     return "There is no free slot";
@@ -465,10 +468,12 @@ export function createOptions(run: Run, random: Random): StopOption[] {
   }
 
   const firstStop = run.area === 0 && run.stop === 0;
+  // The player has not dealt with the boards of the last fight yet.
+  const owned = [...run.boards, ...run.newBoards];
   const offered: BoardId[] = [];
   const takeBoards = (count: number, related: boolean): BoardId[] => {
     // The first fight has enough to learn without them.
-    const chosen = firstStop ? [] : chooseBoards(count, run.boards, offered, related, random);
+    const chosen = firstStop ? [] : chooseBoards(count, owned, offered, related, random);
     offered.push(...chosen);
     return chosen;
   };
@@ -520,6 +525,7 @@ export function playerSpec(run: Run): FighterSpec {
     spares: run.spares,
     boards: run.boards,
     weaponSlots: slotsFor(run, "weapon"),
+    moduleSlots: slotsFor(run, "module"),
     perfectSeconds: findDifficulty(run.difficulty).perfectSeconds,
   };
 }
@@ -698,6 +704,7 @@ export function parseRun(text: string | null): Run | null {
     }
     areaAt(run.area);
     reserveUids(parts);
+    updateCopy(run);
     return run;
   } catch {
     return null;

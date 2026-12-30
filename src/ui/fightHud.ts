@@ -353,6 +353,7 @@ export class FightHud {
   private readonly partRow = h("div", { class: "own-parts" });
   private readonly weaponRow = h("div", { class: "plates" });
   private readonly floats = h("div", { class: "floats" });
+  private recentFloats: { x: number; y: number; time: number; isWord: boolean }[] = [];
   private readonly evade: ActionButton;
   private readonly vent: ActionButton;
   private readonly swap: ActionButton;
@@ -481,7 +482,7 @@ export class FightHud {
     this.notice.classList.toggle("trick", trick !== null && failing === null);
     this.notice.classList.toggle("storm", trick === null && aim === null && !open && failing === null);
     if (failing !== null) {
-      setText(this.noticeText, "Your frame is failing.  Finish it now");
+      setText(this.noticeText, "Your frame is failing.  Finish the enemy now");
       this.noticeBar.set(failing / rules.lastStandSeconds);
     } else if (trick !== null) {
       setText(this.noticeText, trick);
@@ -523,7 +524,7 @@ export class FightHud {
       legs === undefined ? "No legs" : locked ? "No use" : ready && perfect ? "Now" : "Evade",
       ready,
       legs === undefined ? 0 : 1 - player.evadeCooldown / legs.evadeCooldown,
-      threat !== null && threat.last <= (legs?.evadeSeconds ?? 0),
+      threat !== null && this.fight.isSafeToEvade(threat),
     );
     this.vent.update(
       canSteam(player) ? "Steam" : "Vent",
@@ -583,8 +584,20 @@ export class FightHud {
     }
     this.lastFloat = { text, time: now };
     const node = h("div", { class: `float ${kind}` }, text);
-    node.style.left = `${Math.max(40, Math.min(innerWidth - 40, at.x + (Math.random() - 0.5) * 36))}px`;
-    node.style.top = `${at.y + (Math.random() - 0.5) * 16}px`;
+    const margin = Math.max(40, text.length * 6);
+    const x = Math.max(margin, Math.min(innerWidth - margin, at.x + (Math.random() - 0.5) * 36));
+    let y = at.y + (Math.random() - 0.5) * 16;
+    // Words must stay readable, so a text goes below another one that just appeared.
+    const isWord = /[a-z]/i.test(text);
+    this.recentFloats = this.recentFloats.filter((other) => now - other.time < 500);
+    for (const other of [...this.recentFloats].sort((a, b) => a.y - b.y)) {
+      if ((isWord || other.isWord) && Math.abs(other.x - x) < 110 && Math.abs(other.y - y) < 24) {
+        y = other.y + 24;
+      }
+    }
+    this.recentFloats.push({ x, y, time: now, isWord });
+    node.style.left = `${x}px`;
+    node.style.top = `${y}px`;
     this.floats.append(node);
     setTimeout(() => node.remove(), 1000);
   }
