@@ -22,7 +22,7 @@ import {
   type PartKind,
 } from "./parts.ts";
 
-export type UpgradeId = "hull" | "plating" | "mount" | "bay" | "rack";
+export type UpgradeId = "hull" | "plating" | "mount" | "bay" | "socket" | "rack";
 
 export interface Upgrade {
   id: UpgradeId;
@@ -56,6 +56,12 @@ export const upgrades: readonly Upgrade[] = [
     name: "Module bay",
     effect: "A second module slot",
     costs: [50],
+  },
+  {
+    id: "socket",
+    name: "Board socket",
+    effect: "One more control board slot",
+    costs: [35, 60],
   },
   {
     id: "rack",
@@ -144,6 +150,10 @@ function noStats(): RunStats {
   };
 }
 
+function noLevels(): Record<UpgradeId, number> {
+  return { hull: 0, plating: 0, mount: 0, bay: 0, socket: 0, rack: 0 };
+}
+
 export function startRun(random: Random, difficulty: DifficultyId = "normal"): Run {
   const run: Run = {
     version: runVersion,
@@ -158,7 +168,7 @@ export function startRun(random: Random, difficulty: DifficultyId = "normal"): R
     salvage: [],
     boards: [],
     newBoards: [],
-    levels: { hull: 0, plating: 0, mount: 0, bay: 0, rack: 0 },
+    levels: noLevels(),
     options: [],
     seen: [],
     stats: noStats(),
@@ -184,9 +194,8 @@ export function slotsFor(run: Run, kind: PartKind): number {
   }
 }
 
-/** How many control boards fit.  Each area that is behind the player adds one. */
 export function boardSlots(run: Run): number {
-  return 3 + run.area;
+  return 2 + run.levels.socket;
 }
 
 export function spareSlots(run: Run): number {
@@ -274,7 +283,9 @@ export function installBoard(run: Run, id: BoardId, replaced: BoardId | null): s
     return "This board is already installed";
   }
   const rest = run.boards.filter((other) => other !== replaced);
-  if (rest.length >= boardSlots(run)) {
+  // A run from before the limit was lowered can have too many, and can still swap them.
+  const isSwap = rest.length < run.boards.length;
+  if (!isSwap && rest.length >= boardSlots(run)) {
     return "There is no free slot";
   }
   run.boards = [...rest, id];
@@ -674,6 +685,7 @@ export function parseRun(text: string | null): Run | null {
       return null;
     }
     run.stats = { ...noStats(), ...run.stats };
+    run.levels = { ...noLevels(), ...run.levels };
     findDifficulty(run.difficulty); // Throws if it is unknown.
     const parts = [
       ...run.parts,

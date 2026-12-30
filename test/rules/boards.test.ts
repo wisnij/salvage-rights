@@ -13,6 +13,7 @@ import {
 import { assignSlots, createPart, punch, type Part } from "../../src/rules/parts.ts";
 import {
   boardSlots,
+  buyUpgrade,
   finishFight,
   installBoard,
   leaveWorkshop,
@@ -20,6 +21,7 @@ import {
   playerSpec,
   enemySpec,
   startRun,
+  upgrades,
   type FightOption,
 } from "../../src/rules/run.ts";
 
@@ -243,11 +245,36 @@ describe("finding boards", () => {
 
   it("needs a free slot, or a board to replace", () => {
     const run = startRun(random);
-    run.boards = ["redline", "wornIn", "backfire"];
+    run.boards = ["redline", "wornIn"];
     run.newBoards = ["magnet"];
     expect(run.boards).toHaveLength(boardSlots(run));
     expect(installBoard(run, "magnet", null)).toBe("There is no free slot");
     expect(installBoard(run, "magnet", "wornIn")).toBeNull();
+    expect(run.boards).toEqual(["redline", "magnet"]);
+  });
+
+  it("starts with two slots, and can buy two more", () => {
+    const run = startRun(random);
+    const socket = upgrades.find((u) => u.id === "socket")!;
+    run.scrap = 1000;
+    run.area = 3;
+    expect(boardSlots(run)).toBe(2);
+    expect(buyUpgrade(run, socket)).toBe(true);
+    expect(buyUpgrade(run, socket)).toBe(true);
+    expect(boardSlots(run)).toBe(4);
+    expect(buyUpgrade(run, socket)).toBe(false);
+  });
+
+  it("keeps the boards of a run that has more than fit now", () => {
+    const saved = JSON.parse(JSON.stringify(startRun(random)));
+    delete saved.levels.socket;
+    saved.boards = ["redline", "wornIn", "backfire"];
+    saved.newBoards = ["magnet", "chainBlast"];
+    const run = parseRun(JSON.stringify(saved))!;
+    expect(boardSlots(run)).toBe(2);
+    expect(installBoard(run, "magnet", null)).toBe("There is no free slot");
+    expect(installBoard(run, "magnet", "wornIn")).toBeNull();
+    leaveWorkshop(run);
     expect(run.boards).toEqual(["redline", "backfire", "magnet"]);
   });
 
