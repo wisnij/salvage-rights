@@ -487,6 +487,12 @@ dd {
   font-variant-numeric: tabular-nums;
 }
 
+/* Keeps the full name of SI on one line on a small phone. */
+.repair .label {
+  gap: 4px;
+  font-size: 12px;
+}
+
 .tabs {
   display: grid;
   grid-template-columns: 1fr 1fr;

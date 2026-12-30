@@ -79,7 +79,7 @@ const tips = {
     heading: "Your fist is ready",
     text: [
       "Weapons charge by themselves.  When one is ready, tap a part of the enemy to attack it.",
-      "Hitting the frame wins the fight.  Hitting a component can destroy it, which stops it working, but then you cannot salvage it.",
+      "Hitting the frame lowers the enemy's structural integrity (SI), and you win when it reaches zero.  Hitting a component can destroy it, which stops it working, but then you cannot salvage it.",
     ],
   },
   aim: {

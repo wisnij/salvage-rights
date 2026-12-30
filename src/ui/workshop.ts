@@ -108,7 +108,7 @@ export class Workshop {
         h(
           "div",
           { class: "row repair" },
-          h("div", { class: "grow" }, h("div", { class: "label" }, "SI", h("span", { class: "value" }, `${Math.ceil(run.si)} / ${maxSi(run)}`)), si.root),
+          h("div", { class: "grow" }, h("div", { class: "label" }, "Structural integrity (SI)", h("span", { class: "value" }, `${Math.ceil(run.si)}/${maxSi(run)}`)), si.root),
           h(
             "button",
             {
