@@ -29,6 +29,15 @@ When you change the version, also set `releaseDate` in the same file to the
 current date.  Include both in the same commit as the change itself, because every
 push to `master` releases the game.
 
+Every commit on `master` that changes the version gets an annotated tag with the name
+of the version, such as `v1.0`.  For a branch, tag the merge commit, not the commit on
+the branch that changed the version.  Push the tag together with `master`:
+
+```sh
+git tag -a v1.0 -m "Salvage Rights v1.0"
+git push --atomic origin master v1.0
+```
+
 ## Pictures of the game
 
 Mute the sound whenever a script or a test opens the game in a browser, such as to
