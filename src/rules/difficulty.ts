@@ -14,6 +14,18 @@ export interface Difficulty {
   attackDelay: number;
   /** Multiplies the damage that enemies deal. */
   enemyDamage: number;
+  /** Multiplies how fast the weapons of enemies charge. */
+  enemyHaste: number;
+  /** How many more weapons an enemy can aim at the same time. */
+  extraAims: number;
+  /** Added to the chance that an enemy evades a slow shot, if it can evade at all. */
+  extraEvades: number;
+  /** An evade this long before the hit is perfect.  Keep it at 0.4 or more, for human players. */
+  perfectSeconds: number;
+  /** After it was off balance, an enemy keeps its balance for this long. */
+  steadySeconds: number;
+  /** Multiplies the time between the tricks of an enemy. */
+  trickPace: number;
   /** True if the player sees how to defeat each enemy before a fight. */
   hints: boolean;
 }
@@ -23,10 +35,16 @@ export const difficulties: readonly Difficulty[] = [
     id: "easy",
     name: "Easy",
     description: "Enemies are weaker, do less damage, attack less often, and give you more warning",
-    enemySi: 0.72,
+    enemySi: 0.68,
     aimTime: 1.3,
     attackDelay: 2.2,
-    enemyDamage: 0.6,
+    enemyDamage: 0.47,
+    enemyHaste: 1,
+    extraAims: 0,
+    extraEvades: 0,
+    perfectSeconds: 0.7,
+    steadySeconds: 4,
+    trickPace: 1.5,
     hints: true,
   },
   {
@@ -37,16 +55,28 @@ export const difficulties: readonly Difficulty[] = [
     aimTime: 1,
     attackDelay: 1,
     enemyDamage: 1,
+    enemyHaste: 1,
+    extraAims: 0,
+    extraEvades: 0,
+    perfectSeconds: 0.5,
+    steadySeconds: 6,
+    trickPace: 1,
     hints: true,
   },
   {
     id: "hard",
     name: "Hard",
-    description: "Enemies are tougher, attack more often, and warn you less.  No hints",
-    enemySi: 1.15,
+    description: "Enemies are tougher, hit harder, attack more often, and warn you less.  No hints",
+    enemySi: 1.25,
     aimTime: 0.85,
     attackDelay: 0.6,
-    enemyDamage: 1,
+    enemyDamage: 1.35,
+    enemyHaste: 1.6,
+    extraAims: 1,
+    extraEvades: 0.2,
+    perfectSeconds: 0.4,
+    steadySeconds: 10,
+    trickPace: 0.7,
     hints: false,
   },
 ];

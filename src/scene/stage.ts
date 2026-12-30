@@ -3,12 +3,22 @@
 import * as THREE from "three";
 import type { Area } from "../rules/areas.ts";
 import type { EnemyDesign } from "../rules/enemies.ts";
-import { otherSide, type Fight, type FightEvent, type Side, type Target, type Weapon } from "../rules/fight.ts";
-import type { Part, WeaponModel } from "../rules/parts.ts";
+import type { BoardId } from "../rules/boards.ts";
+import {
+  isOffBalance,
+  otherSide,
+  type Fight,
+  type FightEvent,
+  type Side,
+  type Target,
+  type Weapon,
+} from "../rules/fight.ts";
+import { isWorking, modelOf, type Part, type WeaponModel } from "../rules/parts.ts";
 import { damageColors, Effects } from "./effects.ts";
 import { Environment } from "./environment.ts";
 import { Finisher } from "./finisher.ts";
 import { FrameTimer } from "./frameTimer.ts";
+import { disposeTree } from "./build.ts";
 import { RobotModel } from "./robot.ts";
 
 export type Shot = "title" | "fight" | "meet" | "workshop" | "vista";
@@ -49,6 +59,11 @@ export interface Region {
   right: number;
 }
 
+/** The parts that are still on a robot.  Others were thrown off when they broke. */
+function attached(parts: Part[]): Part[] {
+  return parts.filter((p) => isWorking(p) || ["legs", "generator"].includes(modelOf(p).kind));
+}
+
 export class Stage {
   readonly effects = new Effects();
   private readonly renderer: THREE.WebGLRenderer;
@@ -66,6 +81,12 @@ export class Stage {
   private shot: Shot = "title";
   private enemySize = 1;
   private region: Region = { top: 0, bottom: 1, left: 0, right: 1 };
+  /** The region that it moves to, for a smooth change. */
+  private nextRegion: Region | null = null;
+  /** How much the camera is drawn to the enemy, from 0 to 1. */
+  private focus = 0;
+  /** Seconds until a trick is drawn again. */
+  private trickWait = 0;
   private size = { width: 1, height: 1 };
   private time = 0;
   private readonly calmMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -108,8 +129,8 @@ export class Stage {
     this.scene.add(this.player.root);
   }
 
-  updatePlayerParts(parts: Part[]): void {
-    this.player.setParts(parts);
+  updatePlayerParts(parts: Part[], held: Part | null = null): void {
+    this.player.setParts(parts, held);
   }
 
   setEnemy(design: EnemyDesign | null, parts: Part[] = []): void {
@@ -117,7 +138,8 @@ export class Stage {
     this.enemy = null;
     this.enemySize = design?.size ?? 1;
     if (design !== null) {
-      this.enemy = new RobotModel(this.effects, design.style, design.size);
+      // The copy of the player's robot has red lights, to tell the two apart.
+      this.enemy = new RobotModel(this.effects, design.style, design.size, design.id === "berth" ? 0xff3a28 : null);
       this.enemy.root.position.copy(enemySpot);
       this.enemy.root.position.z -= (design.size - 1) * 2.4;
       this.enemy.root.rotation.y = -0.12;
@@ -135,8 +157,11 @@ export class Stage {
   }
 
   /** The part of the screen, in pixels, that the interface leaves free. */
-  setRegion(region: Region): void {
-    this.region = region;
+  setRegion(region: Region, smoothly = false): void {
+    this.nextRegion = smoothly && !this.calmMotion ? region : null;
+    if (this.nextRegion === null) {
+      this.region = region;
+    }
   }
 
   resize(width: number, height: number): void {
@@ -241,6 +266,84 @@ export class Stage {
         }
         break;
       }
+      case "torn":
+        this.showTear(robot, other, event.part, fight);
+        break;
+      case "stolen":
+        this.showTheft(event.part, fight);
+        break;
+      case "thrown":
+        this.showThrow(robot, event.part);
+        break;
+      case "trick":
+        if (event.trick === "fallen") {
+          const at = robot.targetPosition("frame");
+          this.effects.explosion(at, 1.6);
+          this.effects.chunks(at, 10);
+        } else if (event.trick === "playDead") {
+          for (let i = 0; i < 8; i++) {
+            this.effects.puff(robot.root.position, { color: 0xa09080, size: 0.7, rise: 0.8 });
+          }
+        }
+        break;
+      case "choked":
+        this.effects.explosion(robot.targetPosition("frame"), 1.8, 0xff7a2a);
+        break;
+      case "rose":
+        this.effects.ring(robot.targetPosition("frame"), 0xff3a28, 3.2);
+        this.effects.sparks(robot.targetPosition("frame"), 0xff3a28, 40, 7);
+        this.effects.addShake(0.5);
+        break;
+      case "emptied":
+        this.showPlayerParts(fight);
+        break;
+      case "perfect":
+        this.effects.ring(robot.targetPosition("frame"), 0xffffff, 1.8);
+        this.effects.sparks(robot.targetPosition("frame"), 0xffffff, 16, 5);
+        break;
+      case "offBalance":
+        this.effects.sparks(robot.targetPosition("frame"), 0xffd58a, 18, 5);
+        if (event.cause === "fall") {
+          for (let i = 0; i < 8; i++) {
+            this.effects.puff(robot.root.position, { color: 0xa09080, size: 0.7, rise: 0.8 });
+          }
+          this.effects.addShake(0.25);
+        }
+        break;
+      case "board":
+        this.showBoard(event.board, robot, other);
+        break;
+      case "rushed": {
+        const position = robot.muzzlePosition(event.weapon);
+        this.effects.sparks(position, 0xff8a3a, 14, 4);
+        this.effects.flash(position, 0xff8a3a, 14);
+        break;
+      }
+      case "steam": {
+        const from = robot.targetPosition("frame");
+        const way = other.targetPosition("frame").sub(from).normalize();
+        for (let i = 0; i < 24; i++) {
+          this.effects.puff(from, {
+            color: 0xe8eef0,
+            size: 0.6,
+            rise: 0.5,
+            alpha: 0.5,
+            push: way
+              .clone()
+              .multiplyScalar(4 + Math.random() * 6)
+              .add(new THREE.Vector3((Math.random() - 0.5) * 3, Math.random(), (Math.random() - 0.5) * 3)),
+          });
+        }
+        this.effects.addShake(0.3);
+        break;
+      }
+      case "lastStand":
+        this.effects.sparks(robot.targetPosition("frame"), 0xff6a4a, 30, 6);
+        this.effects.addShake(0.5);
+        break;
+      case "survived":
+        this.effects.ring(robot.targetPosition("frame"), 0xbfffd8, 3);
+        break;
       case "destroyed":
         robot.breakPart(event.part);
         this.effects.addShake(0.25);
@@ -267,7 +370,11 @@ export class Stage {
         }
         break;
       case "swapped":
-        robot.setParts(fight[event.side].parts);
+        if (event.side === "player") {
+          this.showPlayerParts(fight);
+        } else {
+          robot.setParts(attached(fight.enemy.parts));
+        }
         this.effects.sparks(robot.targetPosition(event.swap.incoming), 0xbfffd8, 16, 3);
         break;
       case "lightning": {
@@ -281,6 +388,148 @@ export class Stage {
       default:
         break;
     }
+  }
+
+  /** Shows a control board at work.  The enemy is the target. */
+  private showBoard(board: BoardId, enemy: RobotModel, player: RobotModel): void {
+    const at = enemy.targetPosition("frame");
+    switch (board) {
+      case "counterpunch":
+        player.startLunge(0.22);
+        break;
+      case "returnFire":
+        this.effects.beam(player.targetPosition("frame"), at, 0xffffff, 0.06, 0.18);
+        this.effects.sparks(at, 0xffd58a, 14, 5);
+        enemy.hitFlash("frame", 8);
+        break;
+      case "stormCaller":
+        this.effects.bolt(at.clone().setY(14), at, 0x9fd8ff);
+        this.effects.flash(at, 0x9fd8ff, 60);
+        enemy.hitFlash("frame", 10);
+        break;
+      default:
+        this.effects.explosion(at, board === "slagHeart" ? 1.6 : 0.8);
+        enemy.hitFlash("frame", 12);
+        break;
+    }
+  }
+
+  /** Shows a trick for as long as it goes on. */
+  private showTrick(seconds: number, fight: Fight, enemy: RobotModel): void {
+    const { trick } = fight;
+    this.trickWait -= seconds;
+    if (trick === null || this.trickWait > 0) {
+      return;
+    }
+    this.trickWait = 0.12;
+    const progress = 1 - trick.secondsLeft / trick.totalSeconds;
+    const generator = fight.enemy.parts.find((part) => modelOf(part).kind === "generator");
+    switch (trick.id) {
+      case "overload":
+      case "blast": {
+        const at = enemy.targetPosition(generator ?? "frame");
+        this.effects.flash(at, 0xff7a2a, 12 + progress * 70);
+        this.effects.sparks(at, 0xffa04a, 3 + Math.round(progress * 8), 3 + progress * 4);
+        break;
+      }
+      case "grab":
+        this.effects.ring(this.player.targetPosition(trick.target ?? "frame"), 0x7ab8ff, 0.8);
+        this.effects.beam(enemy.targetPosition("frame"), this.player.targetPosition(trick.target ?? "frame"), 0x7ab8ff, 0.012, 0.15);
+        break;
+      case "pour":
+        this.effects.fire(enemy.targetPosition("frame"), 0xff8a2a, 0.5 + progress * 0.7, 8);
+        this.effects.flash(enemy.targetPosition("frame"), 0xff6a1a, 30 + progress * 50);
+        break;
+      case "fallen":
+        if (trick.secondsLeft > 1.6) {
+          this.effects.puff(enemy.targetPosition("frame"), { size: 0.5, rise: 1.4 });
+        } else {
+          this.effects.sparks(enemy.targetPosition("frame"), 0xff3a28, 4, 3);
+        }
+        break;
+      default:
+        break;
+    }
+  }
+
+  /** The enemy takes a weapon out of the player's hands. */
+  private showTheft(part: Part, fight: Fight): void {
+    const { enemy, player } = this;
+    if (enemy === null) {
+      return;
+    }
+    const position = player.targetPosition(part);
+    const object = player.release(part);
+    this.effects.sparks(position, 0x7ab8ff, 26, 7);
+    this.effects.addShake(0.4);
+    const arrive = (): void => {
+      enemy.receive(part);
+      enemy.setParts(attached(fight.enemy.parts));
+    };
+    if (object === null) {
+      arrive();
+      return;
+    }
+    this.effects.flyObject(object, () => enemy.targetPosition("frame"), 0.45, () => {
+      disposeTree(object);
+      this.showPlayerParts(fight);
+      arrive();
+    });
+  }
+
+  /** An overloaded generator flies back and explodes. */
+  private showThrow(enemy: RobotModel, part: Part): void {
+    this.player.startLunge(0.2);
+    const object = enemy.release(part);
+    const explode = (): void => {
+      const at = enemy.targetPosition("frame");
+      this.effects.explosion(at, 2.2);
+      this.effects.chunks(at, 10);
+      enemy.hitFlash("frame", 40);
+    };
+    if (object === null) {
+      explode();
+      return;
+    }
+    this.effects.flyObject(object, () => enemy.targetPosition("frame").setY(2), 0.4, () => {
+      disposeTree(object);
+      explode();
+    });
+  }
+
+  private showPlayerParts(fight: Fight): void {
+    const held = fight.player.weapons[0];
+    this.player.setParts(
+      attached(fight.player.parts),
+      held?.shotsLeft === undefined ? null : held.part,
+    );
+  }
+
+  /** A robot pulls a component off the other one. */
+  private showTear(from: RobotModel, to: RobotModel, part: Part, fight: Fight): void {
+    const pull = 0.22;
+    to.startLunge(pull);
+    to.receive(part);
+    this.effects.after(pull, () => {
+      const position = from.targetPosition(part);
+      const object = from.release(part);
+      this.effects.sparks(position, 0xffd58a, 26, 7);
+      this.effects.chunks(position, 6);
+      this.effects.flash(position, 0xffd58a, 40);
+      this.effects.addShake(0.4);
+      const arrive = (): void => {
+        this.showPlayerParts(fight);
+        this.effects.sparks(to.targetPosition("frame"), 0xbfffd8, 12, 3);
+      };
+      if (object === null) {
+        arrive();
+      } else {
+        this.effects.flyObject(object, () => to.targetPosition("frame"), 0.35, () => {
+          disposeTree(object);
+          arrive();
+        });
+      }
+    });
   }
 
   /** Shows one shot leaving a weapon. */
@@ -361,8 +610,26 @@ export class Stage {
     this.time += seconds;
     this.environment?.update(seconds);
     this.player.update(seconds, fight?.player ?? null);
-    this.enemy?.update(seconds, fight?.enemy ?? null);
+    if (this.enemy !== null) {
+      this.enemy.down = fight?.trick?.id === "playDead" || fight?.isDown === true;
+      this.enemy.update(seconds, fight?.enemy ?? null);
+      if (fight !== null && fight.winner === null && seconds > 0) {
+        this.showTrick(seconds, fight, this.enemy);
+      }
+    }
     this.effects.update(seconds);
+    const offBalance = fight !== null && fight.winner === null && isOffBalance(fight.enemy) && !this.calmMotion;
+    this.focus += ((offBalance ? 1 : 0) - this.focus) * (1 - Math.exp(-seconds * 9));
+    if (this.nextRegion !== null) {
+      const ease = 1 - Math.exp(-seconds * 8);
+      const { region, nextRegion } = this;
+      this.region = {
+        top: region.top + (nextRegion.top - region.top) * ease,
+        bottom: region.bottom + (nextRegion.bottom - region.bottom) * ease,
+        left: region.left + (nextRegion.left - region.left) * ease,
+        right: region.right + (nextRegion.right - region.right) * ease,
+      };
+    }
     this.updateCamera(seconds);
     this.finisher.render(this.scene, this.camera);
   }
@@ -385,8 +652,9 @@ export class Stage {
     const ease = 1 - Math.exp(-seconds * 3);
     this.cameraPosition.lerp(goal, ease);
     this.cameraTarget.lerp(this.targetOf(this.shot), ease);
-    this.camera.position.copy(this.cameraPosition);
-    this.camera.lookAt(this.cameraTarget);
+    const toward = enemySpot.clone().setY(1.7);
+    this.camera.position.copy(this.cameraPosition).lerp(toward, this.focus * 0.1);
+    this.camera.lookAt(this.cameraTarget.clone().lerp(toward, this.focus * 0.25));
     if (!this.calmMotion) {
       const shake = this.effects.shake ** 2;
       this.camera.position.x += (Math.random() - 0.5) * shake * 0.7;

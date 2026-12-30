@@ -2,7 +2,7 @@
 
 import { areaAt, mayHintAtHelp } from "./areas.ts";
 import type { Random } from "./fight.ts";
-import { createPart, isWorking, modelOf, partCondition, partModels } from "./parts.ts";
+import { createPart, isWorking, makeFresh, modelOf, partCondition, partModels } from "./parts.ts";
 import {
   buyRepair,
   gainScrap,
@@ -47,7 +47,9 @@ function findPart(run: Run, random: Random, minScrap: number, condition: number)
   if (model === undefined) {
     throw new Error("There are no parts to find");
   }
-  run.salvage.push(createPart(model.id, condition, areaAt(run.area).origin));
+  const part = createPart(model.id, condition, areaAt(run.area).origin);
+  makeFresh(part);
+  run.salvage.push(part);
   return model.name;
 }
 

@@ -1,11 +1,12 @@
 // The screen where the player chooses the next stop.
 
 import { areaAt, stopsPerArea } from "../rules/areas.ts";
+import { findBoard, partnerOf, type BoardId } from "../rules/boards.ts";
 import { findDifficulty } from "../rules/difficulty.ts";
 import { findEncounter } from "../rules/encounters.ts";
 import { findEnemy } from "../rules/enemies.ts";
 import { kindNames, modelOf, type Part } from "../rules/parts.ts";
-import { maxSi, reward, type Run, type StopOption } from "../rules/run.ts";
+import { maxSi, ownedBoards, reward, type Run, type StopOption } from "../rules/run.ts";
 import type { Point } from "../scene/stage.ts";
 import { h, svg } from "./dom.ts";
 
@@ -57,6 +58,20 @@ function progress(run: Run): HTMLElement {
   );
 }
 
+/** What a board does, and whether the player has one that goes with it. */
+function boardRow(run: Run, id: BoardId): HTMLElement {
+  const board = findBoard(id);
+  const partner = partnerOf(id, ownedBoards(run));
+  return h(
+    "p",
+    { class: "board" },
+    h("span", { class: `chip-icon ${board.family}` }),
+    h("strong", {}, `${board.name}: `),
+    board.effect,
+    partner !== undefined && h("em", {}, `  Goes with ${partner.name}.`),
+  );
+}
+
 function details(run: Run, option: StopOption | null): HTMLElement {
   if (option === null) {
     return h("div", { class: "stop-details" }, h("h3", {}, "Where next?"));
@@ -81,6 +96,7 @@ function details(run: Run, option: StopOption | null): HTMLElement {
       h("span", {}, `${option.si} SI, ${reward(run, enemy)} scrap`),
     ),
     h("p", {}, enemy.description),
+    ...option.boards.map((id) => boardRow(run, id)),
     findDifficulty(run.difficulty).hints && h("p", { class: "hint" }, enemy.hint),
   );
 }
@@ -97,7 +113,14 @@ function plate(option: StopOption, selected: boolean, onClick: () => void): HTML
       { class: fight ? "name" : "name long" },
       fight ? findEnemy(option.enemy).name : findEncounter(option.encounter).title,
     ),
-    fight && h("span", { class: "status" }, `${option.si} SI`),
+    fight &&
+      h(
+        "span",
+        { class: "status" },
+        ...(option.boards.length === 0
+          ? [`${option.si} SI`]
+          : option.boards.map((id) => h("span", { class: "board-name" }, findBoard(id).name))),
+      ),
   );
   button.setAttribute("aria-pressed", String(selected));
   return button;

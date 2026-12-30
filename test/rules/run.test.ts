@@ -51,8 +51,11 @@ function win(run: Run, change: (fight: Fight) => void = () => {}): void {
   const option = firstFight(run);
   const fight = new Fight(playerSpec(run), enemySpec(run, option), random);
   change(fight);
-  fight.enemy.si = 0;
-  fight.step(0.01);
+  // The last enemy gets up once.
+  for (let i = 0; i < 100 && fight.winner === null; i++) {
+    fight.enemy.si = 0;
+    fight.step(0.1);
+  }
   finishFight(run, option, fight, random);
 }
 
@@ -333,9 +336,10 @@ describe("difficulty", () => {
     });
     expect(measured).toHaveLength(3);
     const [easy, normal, hard] = measured;
-    expect(normal).toMatchObject({ aim: 1, delay: 1, damage: 1 });
+    expect(normal).toMatchObject({ aim: 1, delay: 1 });
     expect(easy!.si).toBeLessThan(normal!.si);
-    expect(easy!.damage).toBeLessThan(1);
+    expect(easy!.damage).toBeLessThan(normal!.damage!);
+    expect(hard!.damage).toBeGreaterThan(normal!.damage!);
     expect(hard!.si).toBeGreaterThan(normal!.si);
     expect(easy!.aim).toBeGreaterThan(1);
     expect(hard!.aim).toBeLessThan(1);

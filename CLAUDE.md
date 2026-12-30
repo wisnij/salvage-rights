@@ -18,6 +18,11 @@ Before you commit a change, decide which kind it is:
 If a commit has more than one kind of change, use the first of these that applies:
 MAJOR, MINOR, no change.
 
+A branch counts as one release.  Change the version only once for the whole branch,
+compared with `master`, and use the first of these that applies to any of its commits.
+For example, a branch from `1.9` with several changes to the game mechanics becomes
+`2.0`.  Merge it with a merge commit, and set `releaseDate` to the date of the merge.
+
 The numbers are whole numbers, not decimals, so `1.10` comes after `1.9`.
 
 When you change the version, also set `releaseDate` in the same file to the

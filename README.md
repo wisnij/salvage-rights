@@ -22,6 +22,8 @@ Requires Node.js 22.18 or later.
 - `npm run simulate`: play many runs with simulated players of three skill
   levels, to check the balance.  Add `-- 500 expert hard` to choose the number of
   runs, the skill, and the difficulty.
+- `npm run targets`: check the balance targets in `DESIGN.md`.  This uses almost all
+  processor cores, for about a minute on a fast computer.
 - `npm run header`: render the image at the top of this file again, for example
   after a change to the graphics.  This needs Chrome or Chromium.  If it is not
   found, set `CHROME` to its path.
@@ -45,8 +47,8 @@ GitHub Pages.
 - `public/licenses.txt`: the licenses of three.js and the font, which the About
   window links to.  Update it when these change.
 
-In a fight, a keyboard also works: 1 to 9 attack a target, E evades, V vents, and
-P pauses.
+In a fight, a keyboard also works: 1 to 9 attack a target or tear it off, E evades,
+V vents, R rushes a weapon, and P pauses.
 
 ## License
 

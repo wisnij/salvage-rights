@@ -145,6 +145,16 @@ interface Debris {
   smokes: boolean;
 }
 
+/** An object on its way from one robot to the other. */
+interface Flight {
+  object: THREE.Object3D;
+  from: THREE.Vector3;
+  to: () => THREE.Vector3;
+  life: number;
+  age: number;
+  onArrive: () => void;
+}
+
 interface Ring {
   mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   life: number;
@@ -171,6 +181,7 @@ export class Effects {
   private projectiles: Projectile[] = [];
   private debris: Debris[] = [];
   private rings: Ring[] = [];
+  private flights: Flight[] = [];
   private delayed: { seconds: number; action: () => void }[] = [];
   private readonly beamGeometry = new THREE.CylinderGeometry(1, 1, 1, 7, 1, true);
   private readonly ringGeometry = new THREE.RingGeometry(0.82, 1, 40);
@@ -241,12 +252,24 @@ export class Effects {
 
   puff(
     position: THREE.Vector3,
-    options: { color?: number; size?: number; rise?: number; alpha?: number; life?: number } = {},
+    options: {
+      color?: number;
+      size?: number;
+      rise?: number;
+      alpha?: number;
+      life?: number;
+      /** Added to the way that it rises. */
+      push?: THREE.Vector3;
+    } = {},
   ): void {
-    const { color = 0x2c2826, size = 0.35, rise = 1, alpha = 0.45, life = 1.2 } = options;
+    const { color = 0x2c2826, size = 0.35, rise = 1, alpha = 0.45, life = 1.2, push } = options;
+    const velocity = spread(0.25).setY(rise * (0.7 + Math.random() * 0.6));
+    if (push !== undefined) {
+      velocity.add(push);
+    }
     this.smoke.add({
       position: position.clone().add(spread(0.08)),
-      velocity: spread(0.25).setY(rise * (0.7 + Math.random() * 0.6)),
+      velocity,
       color: new THREE.Color(color),
       size,
       growth: size * 1.8,
@@ -390,8 +413,18 @@ export class Effects {
     this.debris.push({ mesh, velocity, spin: spread(7), age: 0, smokes });
   }
 
+  /** Moves an object to a place that may move too. */
+  flyObject(object: THREE.Object3D, to: () => THREE.Vector3, seconds: number, onArrive: () => void): void {
+    this.root.attach(object);
+    this.flights.push({ object, from: object.position.clone(), to, life: seconds, age: 0, onArrive });
+  }
+
   /** Removes everything that is left over from a fight. */
   clear(): void {
+    for (const { object } of this.flights) {
+      object.removeFromParent();
+    }
+    this.flights = [];
     for (const { mesh } of [...this.beams, ...this.projectiles, ...this.debris, ...this.rings]) {
       mesh.removeFromParent();
     }
@@ -453,6 +486,24 @@ export class Effects {
       p.trail(p.mesh.position);
       return true;
     });
+
+    const landed = this.flights.filter((flight) => {
+      flight.age += seconds;
+      const t = Math.min(1, flight.age / flight.life);
+      flight.object.position.copy(flight.from).lerp(flight.to(), t);
+      flight.object.position.y += Math.sin(t * Math.PI) * 1.3;
+      flight.object.rotation.x += seconds * 9;
+      flight.object.rotation.z += seconds * 6;
+      if (seconds > 0) {
+        this.sparks(flight.object.position, 0xffd58a, 2, 1.5);
+      }
+      return t >= 1;
+    });
+    this.flights = this.flights.filter((flight) => !landed.includes(flight));
+    for (const { object, onArrive } of landed) {
+      object.removeFromParent();
+      onArrive();
+    }
 
     this.debris = this.debris.filter((d) => {
       d.age += seconds;

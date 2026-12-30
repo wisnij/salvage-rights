@@ -691,6 +691,33 @@ dd {
   opacity: 1;
 }
 
+.lines .threat-ring,
+.lines .threat-mark {
+  fill: none;
+  stroke: var(--danger);
+  stroke-width: 3;
+  opacity: 1;
+  visibility: hidden;
+}
+
+.lines .threat-mark {
+  stroke: #fff;
+  stroke-width: 1.5;
+  opacity: 0.7;
+}
+
+.lines .threat-lock {
+  fill: none;
+  stroke: #d08cff;
+  stroke-width: 4;
+  visibility: hidden;
+}
+
+.lines .threat-ring.perfect {
+  stroke: #fff;
+  stroke-width: 5;
+}
+
 .visor-top,
 .visor-bottom {
   display: grid;
@@ -794,6 +821,14 @@ dd {
 
 .plate.ready .face .fill {
   background: #7a5914;
+}
+
+.plate.rushable .face .fill {
+  box-shadow: inset -3px 0 var(--action);
+}
+
+.plate.held:not(.selected) {
+  background: #fff;
 }
 
 .plate[data-zone="slow"] .status {
@@ -900,17 +935,36 @@ dd {
   text-shadow: none;
 }
 
-.fight-hud .evade.urgent {
-  animation: urgent 0.12s ease-in-out infinite alternate;
+/* An evade is perfect now. */
+.fight-hud .evade.perfect:not(:disabled) {
+  background: #fff;
+  color: #14100a;
 }
 
-@keyframes urgent {
-  to {
-    background: #ffe7ad;
-  }
+/* The fight is over, so the scene gets the whole screen. */
+.fight-hud .visor-top,
+.fight-hud .visor-bottom {
+  transition: transform 0.25s ease-in;
+}
+
+.fight-hud.over .visor-top {
+  transform: translateY(-110%);
+}
+
+.fight-hud.over .visor-bottom {
+  transform: translateY(110%);
 }
 
 /* Choosing a stop */
+
+/* The text can be tall, so its dark background grows with it. */
+.choose > .visor-bottom::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -34px -40px -40px;
+  background: linear-gradient(#04121800, #041218d9 34px);
+}
 
 .choose > .gap {
   display: flex;
@@ -985,6 +1039,73 @@ dd {
 
 .hint {
   color: var(--ink);
+}
+
+/* Control boards.  The color of the square shows what a board goes with. */
+
+.board {
+  color: var(--ink-soft);
+}
+
+.board strong {
+  color: var(--ink);
+}
+
+.board em {
+  color: var(--action);
+  font-style: normal;
+}
+
+.chip-icon {
+  display: inline-block;
+  flex: none;
+  width: 11px;
+  height: 11px;
+  margin-right: 7px;
+  background: var(--ink);
+}
+
+.chip-icon.evade {
+  background: #7ad8ff;
+}
+
+.chip-icon.heat {
+  background: #f0813a;
+}
+
+.chip-icon.fist {
+  background: #f2b63c;
+}
+
+.chip-icon.wreck {
+  background: #ff5a45;
+}
+
+.chip-icon.boss {
+  background: #d59bff;
+}
+
+.board-card .part-top {
+  gap: 3px 0;
+}
+
+.board-card p {
+  width: 100%;
+  font-size: 14px;
+}
+
+.note {
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+
+.partner {
+  color: var(--action);
+}
+
+.board-name {
+  display: block;
+  line-height: 1.15;
 }
 
 .choose .plate {
@@ -1127,6 +1248,25 @@ dd {
   height: 3px;
 }
 
+.notice.off-balance {
+  font-weight: 700;
+  text-shadow: 0 0 6px #000;
+}
+
+.notice.off-balance .fill {
+  background: #fff;
+}
+
+.notice.trick {
+  color: #fff;
+  font-weight: 700;
+  text-shadow: 0 0 6px #000, 0 0 3px #a04be0;
+}
+
+.notice.trick .fill {
+  background: #d08cff;
+}
+
 .notice.storm {
   text-shadow: 0 0 6px #000, 0 0 3px var(--shield);
 }
@@ -1255,6 +1395,102 @@ dd {
   opacity: 0.55;
 }
 
+/* A component that comes off as soon as the enemy is off balance. */
+.targets .target.loose:not(.tearable) {
+  background: repeating-linear-gradient(115deg, var(--action) 0 7px, #3a3423 7px 12px);
+}
+
+.targets .target.exposed {
+  background: #fff;
+}
+
+/* The weapon that locks on: hit this one. */
+.targets .target.locked,
+.targets .locked .face,
+.targets .locked .face .fill {
+  background: #8a3fc4;
+}
+
+.targets .target.locked {
+  background: #e3bcff;
+  color: #fff;
+}
+
+.targets .target.overloaded:not(.tearable),
+.targets .overloaded:not(.tearable) .face {
+  background: #c4541a;
+}
+
+.targets .target.overloaded:not(.tearable) {
+  background: #ffc48f;
+  color: #fff;
+}
+
+.targets .target.stolen {
+  background: #fff;
+}
+
+.target .guard {
+  position: absolute;
+  top: 13px;
+  right: 7px;
+  display: none;
+  width: 13px;
+  height: 15px;
+  background: #7ad8ff;
+  clip-path: polygon(50% 0, 100% 16%, 100% 52%, 50% 100%, 0 52%, 0 16%);
+}
+
+.target.guarded .guard {
+  display: block;
+}
+
+/* Its corner is cut off. */
+.target[data-place="weapon3"] .guard {
+  right: 17px;
+}
+
+.fresh {
+  color: var(--action);
+}
+
+.plate .fresh {
+  margin-left: 4px;
+  font-size: 12px;
+}
+
+.plate.selected .fresh {
+  color: inherit;
+}
+
+.target .offer {
+  display: none;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.1;
+}
+
+.targets .target.tearable,
+.targets .target.tearable .face,
+.targets .target.tearable .face .fill {
+  background: #fff;
+  color: #14100a;
+}
+
+.target.tearable {
+  font-weight: 700;
+  line-height: 1.15;
+  text-shadow: none;
+}
+
+.target.tearable .durability {
+  display: none;
+}
+
+.target.tearable .offer {
+  display: block;
+}
+
 .own-parts {
   display: grid;
   grid-auto-flow: column;
@@ -1319,6 +1555,10 @@ dd {
 .float.critical {
   color: #ffe05a;
   font-size: 27px;
+}
+
+.float.board {
+  color: #d9b3ff;
 }
 
 .float.good {
@@ -1449,6 +1689,11 @@ dd {
     width: 46%;
   }
 
+  /* The dark side of the screen is enough here. */
+  .choose > .visor-bottom::before {
+    content: none;
+  }
+
   .visor::before {
     background: linear-gradient(90deg, #0000 40%, #041218d9 56%), linear-gradient(#041218cc, #0000 30%);
   }
@@ -1529,8 +1774,12 @@ dd {
 
   .hurt::after,
   .failing .durability,
-  .player.low .si-fill,
-  .fight-hud .evade.urgent {
+  .player.low .si-fill {
     animation: none;
+  }
+
+  .fight-hud .visor-top,
+  .fight-hud .visor-bottom {
+    transition: none;
   }
 }
