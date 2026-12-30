@@ -492,7 +492,7 @@ export class FightHud {
       setText(this.noticeText, `${next.model.shortName} is aiming at your ${at}`);
       this.noticeBar.set(1 - aim.secondsLeft / aim.totalSeconds);
     } else if (offBalance) {
-      setText(this.noticeText, "It is off balance");
+      setText(this.noticeText, "Enemy is off balance");
       this.noticeBar.set(enemy.offBalanceLeft / this.offBalanceTotal);
     } else if (this.storm > 0) {
       const target = player.heat >= enemy.heat ? "you" : enemy.name;
