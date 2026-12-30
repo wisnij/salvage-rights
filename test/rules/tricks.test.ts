@@ -3,7 +3,7 @@ import { enemyDesigns } from "../../src/rules/enemies.ts";
 import {
   canFire,
   Fight,
-  isOpen,
+  isOffBalance,
   rules,
   type FighterSpec,
   type Side,
@@ -78,18 +78,18 @@ describe("a locked shot", () => {
     expect(fight.player.si).toBeLessThan(100);
   });
 
-  it("stops if the player hits the weapon, and that always opens the enemy", () => {
+  it("stops if the player hits the weapon, and that always puts the enemy off balance", () => {
     const fight = locked();
     fight.enemy.steadyLeft = 9;
     strike(fight, "punch", partOf(fight, "enemy", "lancet"));
-    expect(isOpen(fight.enemy)).toBe(true);
+    expect(isOffBalance(fight.enemy)).toBe(true);
     wait(fight, 2);
     expect(fight.player.si).toBe(100);
   });
 });
 
 describe("a flurry", () => {
-  it("has three attacks, and three perfect evades open the enemy", () => {
+  it("has three attacks, and three perfect evades put the enemy off balance", () => {
     const fight = newFight(["walker"], ["lancet", "drum"]);
     fight.enemy.steadyLeft = 9;
     fight.startFlurry(weaponOf(fight, "enemy", "lancet"), "frame", 1);
@@ -106,7 +106,7 @@ describe("a flurry", () => {
     }
     expect(attacks).toBe(trickRules.flurryAttacks);
     expect(fight.player.si).toBe(100);
-    expect(fight.enemy.openLeft).toBeGreaterThan(rules.openAfterPerfect);
+    expect(fight.enemy.offBalanceLeft).toBeGreaterThan(rules.offBalanceAfterPerfect);
   });
 });
 
@@ -154,7 +154,7 @@ describe("playing dead", () => {
     fight.startTrick("playDead", trickRules.playDeadSeconds);
     strike(fight, "punch", "frame");
     expect(fight.trick).toBeNull();
-    expect(isOpen(fight.enemy)).toBe(true);
+    expect(isOffBalance(fight.enemy)).toBe(true);
   });
 
   it("gives it charged weapons if nobody does", () => {
@@ -195,7 +195,7 @@ describe("a grab", () => {
     fight.evade("player");
     wait(fight, 0.5);
     expect(fight.stolen).toBeNull();
-    expect(isOpen(fight.enemy)).toBe(true);
+    expect(isOffBalance(fight.enemy)).toBe(true);
   });
 
   it("can be undone with one punch", () => {
@@ -235,7 +235,7 @@ describe("the storm call", () => {
     fight.startTrick("storm", trickRules.stormWindup, trickRules.stormStrikes);
     wait(fight, trickRules.stormWindup + 0.05);
     expect(fight.enemy.shield).toBe(0);
-    expect(isOpen(fight.enemy)).toBe(true);
+    expect(isOffBalance(fight.enemy)).toBe(true);
     expect(fight.trick).not.toBeNull();
     fight.enemy.heat = 0;
     fight.player.heat = 70;

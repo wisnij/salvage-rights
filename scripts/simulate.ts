@@ -11,7 +11,7 @@ import {
   canFire,
   canRush,
   canVent,
-  isOpen,
+  isOffBalance,
   rushHeat,
   sensorsOf,
   Fight,
@@ -66,7 +66,7 @@ interface Skill {
   interrupts: boolean;
   /** Chance that an evade is timed perfectly. */
   perfect: number;
-  /** Chance to use an opening to tear something off. */
+  /** Chance to use the moment when the enemy is off balance to tear something off. */
   tears: number;
   /** Chance to rush a weapon, each time that nothing is ready. */
   rushes: number;
@@ -110,8 +110,8 @@ function playFight(run: Run, option: FightOption, skill: Skill, random: Random):
   let answers = false;
   let judged: object | null = null;
   let evadeAt: number | null = null;
-  let opening = 0;
-  let usesOpening = false;
+  let offBalanceFor = 0;
+  let usesChance = false;
   while (fight.winner === null && fight.time < 400) {
     pilot.step(fight, step);
     fight.step(step);
@@ -141,16 +141,16 @@ function playFight(run: Run, option: FightOption, skill: Skill, random: Random):
     if (answers && fight.trick?.id === "overload" && overloaded !== undefined && fight.tear(overloaded)) {
       continue;
     }
-    // Once for each opening, it decides whether to tear something off.
-    const open = isOpen(enemy);
-    opening = open ? opening + step : 0;
-    if (open && opening <= step) {
-      usesOpening = random() < skill.tears;
+    // Each time that the enemy is off balance, it decides whether to tear something off.
+    const offBalance = isOffBalance(enemy);
+    offBalanceFor = offBalance ? offBalanceFor + step : 0;
+    if (offBalance && offBalanceFor <= step) {
+      usesChance = random() < skill.tears;
     }
     if (skill.only === "evade") {
       continue;
     }
-    if (open && usesOpening && skill.only !== "frame" && opening >= skill.reaction * 0.7) {
+    if (offBalance && usesChance && skill.only !== "frame" && offBalanceFor >= skill.reaction * 0.7) {
       const loose = enemy.parts.filter((part) => fight.canTear(part)).sort((a, b) => worth(b) - worth(a))[0];
       if (fight.canTear("frame")) {
         fight.tear("frame");
@@ -212,7 +212,7 @@ function playFight(run: Run, option: FightOption, skill: Skill, random: Random):
       target = aiming.part;
     } else if (
       canAim &&
-      !isOpen(enemy) &&
+      !isOffBalance(enemy) &&
       (weapon.model.tears === true || weapon.model.partDamage >= weapon.model.frameDamage) &&
       working.length > 0 &&
       random() < skill.aimsAtWeapons
@@ -225,7 +225,7 @@ function playFight(run: Run, option: FightOption, skill: Skill, random: Random):
       target = working[0]?.part ?? "frame";
     } else if (skill.only === "interrupt" && canAim) {
       target = aiming?.part ?? "frame";
-      if (aiming === undefined && !isOpen(enemy)) {
+      if (aiming === undefined && !isOffBalance(enemy)) {
         continue; // It waits until the enemy aims.
       }
     } else if (answers && locked?.part) {

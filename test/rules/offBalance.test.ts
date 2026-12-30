@@ -5,7 +5,7 @@ import {
   canSteam,
   Fight,
   flightTime,
-  isOpen,
+  isOffBalance,
   rules,
   type FighterSpec,
   type FightEvent,
@@ -72,9 +72,9 @@ function evadeAt(weaponId: string, seconds: number): Fight {
 }
 
 /** The enemy is off balance. */
-function openFight(player: string[], enemy: string[], extra: Partial<FighterSpec> = {}): Fight {
+function offBalanceFight(player: string[], enemy: string[], extra: Partial<FighterSpec> = {}): Fight {
   const fight = newFight(spec(player, extra), spec(enemy));
-  fight.enemy.openLeft = 5;
+  fight.enemy.offBalanceLeft = 5;
   return fight;
 }
 
@@ -107,7 +107,7 @@ describe("a perfect evade", () => {
     wait(fight, 1.2);
     const events = types(fight);
     expect(events.filter((type) => type === "perfect")).toHaveLength(1);
-    expect(events).toContain("opened");
+    expect(events).toContain("offBalance");
     expect(events).not.toContain("hit");
   });
 
@@ -117,27 +117,27 @@ describe("a perfect evade", () => {
     const events = types(fight);
     expect(events).toContain("missed");
     expect(events).not.toContain("perfect");
-    expect(isOpen(fight.enemy)).toBe(false);
+    expect(isOffBalance(fight.enemy)).toBe(false);
   });
 
-  it("does not open the enemy again while it keeps its balance", () => {
+  it("does not put the enemy off balance again while it keeps its balance", () => {
     const fight = evadeAt("lancet", 0.3);
     fight.enemy.steadyLeft = 5;
     wait(fight, 0.5);
     expect(types(fight)).toContain("perfect");
-    expect(isOpen(fight.enemy)).toBe(false);
+    expect(isOffBalance(fight.enemy)).toBe(false);
   });
 });
 
-describe("an open enemy", () => {
+describe("an enemy that is off balance", () => {
   it("cannot act, and takes more damage to its frame", () => {
-    const fight = openFight(["longhammer"], ["lancet", "drum", "walker"]);
+    const fight = offBalanceFight(["longhammer"], ["lancet", "drum", "walker"]);
     weaponOf(fight, "enemy", "lancet").charge = 1;
     expect(canFire(fight.enemy, weaponOf(fight, "enemy", "lancet"))).toBe(false);
     expect(fight.evade("enemy")).toBe(false);
     strike(fight, "longhammer", "frame");
     const damage = weaponOf(fight, "player", "longhammer").model.frameDamage;
-    expect(100 - fight.enemy.si).toBeCloseTo(damage * rules.openDamageTaken);
+    expect(100 - fight.enemy.si).toBeCloseTo(damage * rules.offBalanceDamageTaken);
   });
 
   it("falls when it loses its legs, even if it keeps its balance otherwise", () => {
@@ -145,23 +145,23 @@ describe("an open enemy", () => {
     fight.enemy.steadyLeft = 5;
     partOf(fight, "enemy", "walker").durability = 1;
     strike(fight, "breaker", partOf(fight, "enemy", "walker"));
-    expect(isOpen(fight.enemy)).toBe(true);
+    expect(isOffBalance(fight.enemy)).toBe(true);
   });
 });
 
 describe("tearing off a component", () => {
-  it("needs an open enemy and a loose component", () => {
-    const fight = openFight([], ["lancet", "drum"]);
+  it("needs an enemy that is off balance and a loose component", () => {
+    const fight = offBalanceFight([], ["lancet", "drum"]);
     const lancet = partOf(fight, "enemy", "lancet");
     expect(fight.tear(lancet)).toBe(false);
     lancet.durability *= rules.looseAt;
     expect(fight.canTear(lancet)).toBe(true);
-    fight.enemy.openLeft = 0;
+    fight.enemy.offBalanceLeft = 0;
     expect(fight.tear(lancet)).toBe(false);
   });
 
-  it("works on a component that was hit while the enemy was open", () => {
-    const fight = openFight(["rattler"], ["drum"]);
+  it("works on a component that was hit while the enemy was off balance", () => {
+    const fight = offBalanceFight(["rattler"], ["drum"]);
     const drum = partOf(fight, "enemy", "drum");
     expect(fight.isLoose(drum)).toBe(false);
     strike(fight, "rattler", drum);
@@ -169,7 +169,7 @@ describe("tearing off a component", () => {
   });
 
   it("fits a weapon into an empty slot, ready to fire", () => {
-    const fight = openFight(["drum"], ["rattler", "lancet"]);
+    const fight = offBalanceFight(["drum"], ["rattler", "lancet"]);
     const rattler = partOf(fight, "enemy", "rattler");
     rattler.durability = 5;
     fight.tear(rattler);
@@ -184,7 +184,7 @@ describe("tearing off a component", () => {
   });
 
   it("puts a new weapon in the place of a destroyed one", () => {
-    const fight = openFight(["lancet", "breaker", "drum"], ["rattler"]);
+    const fight = offBalanceFight(["lancet", "breaker", "drum"], ["rattler"]);
     const lancet = partOf(fight, "player", "lancet");
     const rattler = partOf(fight, "enemy", "rattler");
     lancet.durability = 0;
@@ -196,7 +196,7 @@ describe("tearing off a component", () => {
   });
 
   it("puts a weapon without a free slot in the player's hand for a few shots", () => {
-    const fight = openFight(["lancet", "breaker", "drum"], ["rattler"], { si: 90 });
+    const fight = offBalanceFight(["lancet", "breaker", "drum"], ["rattler"], { si: 90 });
     const rattler = partOf(fight, "enemy", "rattler");
     rattler.durability = 5;
     fight.tear(rattler);
@@ -212,7 +212,7 @@ describe("tearing off a component", () => {
   });
 
   it("does not hurt the component if a shot arrives late", () => {
-    const fight = openFight(["thumper", "drum"], ["rattler"]);
+    const fight = offBalanceFight(["thumper", "drum"], ["rattler"]);
     const rattler = partOf(fight, "enemy", "rattler");
     rattler.durability = 5;
     const thumper = weaponOf(fight, "player", "thumper");
@@ -225,7 +225,7 @@ describe("tearing off a component", () => {
   });
 
   it("helps in a way that depends on the component", () => {
-    const fight = openFight(
+    const fight = offBalanceFight(
       ["lancet", "drum", "fins", "walker", "mesh"],
       ["drum", "fins", "walker", "mesh", "lancet"],
       { si: 50 },
@@ -262,7 +262,7 @@ describe("tearing off a component", () => {
   });
 
   it("ends the fight if the enemy is nearly defeated", () => {
-    const fight = openFight([], []);
+    const fight = offBalanceFight([], []);
     expect(fight.tear("frame")).toBe(false);
     fight.enemy.si = 100 * rules.finishAt;
     expect(fight.tear("frame")).toBe(true);
@@ -296,7 +296,7 @@ describe("spending heat", () => {
     expect(canSteam(fight.player)).toBe(false);
     fight.player.heat = rules.steamAt;
     fight.vent("player");
-    expect(isOpen(fight.enemy)).toBe(true);
+    expect(isOffBalance(fight.enemy)).toBe(true);
     expect(fight.enemy.heat).toBe(rules.steamHeat);
   });
 });

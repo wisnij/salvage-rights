@@ -443,8 +443,8 @@ export class RobotModel {
     // Without legs, the body lies on the ground.
     const drop = legs === undefined ? this.hipHeight - 0.35 : this.down ? 0.5 : limp > 0 ? 0.3 : 0;
     this.sunk += (drop - this.sunk) * Math.min(1, seconds * 9);
-    const open = (fighter?.openLeft ?? 0) > 0;
-    this.stagger += ((open ? 1 : 0) - this.stagger) * Math.min(1, seconds * (open ? 12 : 5));
+    const offBalance = (fighter?.offBalanceLeft ?? 0) > 0;
+    this.stagger += ((offBalance ? 1 : 0) - this.stagger) * Math.min(1, seconds * (offBalance ? 12 : 5));
     this.knock = Math.max(0, this.knock - seconds * 3.3);
     this.body.position.y = lift;
     this.body.rotation.z = Math.sin(this.time * 41) * this.shiver * 0.05;

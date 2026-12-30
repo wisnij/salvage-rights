@@ -1248,12 +1248,12 @@ dd {
   height: 3px;
 }
 
-.notice.open {
+.notice.off-balance {
   font-weight: 700;
   text-shadow: 0 0 6px #000;
 }
 
-.notice.open .fill {
+.notice.off-balance .fill {
   background: #fff;
 }
 
@@ -1395,7 +1395,7 @@ dd {
   opacity: 0.55;
 }
 
-/* A component that comes off as soon as the enemy is open. */
+/* A component that comes off as soon as the enemy is off balance. */
 .targets .target.loose:not(.tearable) {
   background: repeating-linear-gradient(115deg, var(--action) 0 7px, #3a3423 7px 12px);
 }

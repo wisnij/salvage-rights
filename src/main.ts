@@ -11,7 +11,7 @@ import {
   canRush,
   canSteam,
   Fight,
-  isOpen,
+  isOffBalance,
   isValidTarget,
   rules,
   type FightEvent,
@@ -782,7 +782,7 @@ class Game {
     const threat = fight.threat();
     if (threat !== null && fight.isSafeToEvade(threat) && canEvade(player)) {
       this.showTip("perfect");
-    } else if (isOpen(enemy) && enemy.parts.some((part) => fight.canTear(part))) {
+    } else if (isOffBalance(enemy) && enemy.parts.some((part) => fight.canTear(part))) {
       this.showTip("tear");
     } else if (canSteam(player) && player.heat > rules.overheatAt) {
       this.showTip("steam");
@@ -897,7 +897,7 @@ class Game {
         }
         break;
       case "perfect":
-      case "opened":
+      case "offBalance":
       case "steam":
         sound[event.type]();
         break;

@@ -5,7 +5,7 @@ import type { Area } from "../rules/areas.ts";
 import type { EnemyDesign } from "../rules/enemies.ts";
 import type { BoardId } from "../rules/boards.ts";
 import {
-  isOpen,
+  isOffBalance,
   otherSide,
   type Fight,
   type FightEvent,
@@ -301,7 +301,7 @@ export class Stage {
         this.effects.ring(robot.targetPosition("frame"), 0xffffff, 1.8);
         this.effects.sparks(robot.targetPosition("frame"), 0xffffff, 16, 5);
         break;
-      case "opened":
+      case "offBalance":
         this.effects.sparks(robot.targetPosition("frame"), 0xffd58a, 18, 5);
         if (event.cause === "fall") {
           for (let i = 0; i < 8; i++) {
@@ -618,8 +618,8 @@ export class Stage {
       }
     }
     this.effects.update(seconds);
-    const open = fight !== null && fight.winner === null && isOpen(fight.enemy) && !this.calmMotion;
-    this.focus += ((open ? 1 : 0) - this.focus) * (1 - Math.exp(-seconds * 9));
+    const offBalance = fight !== null && fight.winner === null && isOffBalance(fight.enemy) && !this.calmMotion;
+    this.focus += ((offBalance ? 1 : 0) - this.focus) * (1 - Math.exp(-seconds * 9));
     if (this.nextRegion !== null) {
       const ease = 1 - Math.exp(-seconds * 8);
       const { region, nextRegion } = this;

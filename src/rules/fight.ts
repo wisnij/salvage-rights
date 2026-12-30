@@ -69,18 +69,18 @@ export const rules = {
   /** Used if a difficulty does not say otherwise. */
   perfectSeconds: 0.5,
   steadySeconds: 6,
-  /** How long the enemy is open, in seconds, for each cause. */
-  openAfterPerfect: 2.2,
-  openAfterInterrupt: 1.1,
-  openAfterFall: 3,
-  openAfterSteam: 2,
-  /** Multiplies damage to the frame of an open enemy. */
-  openDamageTaken: 1.5,
+  /** How long the enemy is off balance, in seconds, for each cause. */
+  offBalanceAfterPerfect: 2.2,
+  offBalanceAfterInterrupt: 1.1,
+  offBalanceAfterFall: 3,
+  offBalanceAfterSteam: 2,
+  /** Multiplies damage to the frame of an enemy that is off balance. */
+  offBalanceDamageTaken: 1.5,
 
-  /** A component in this condition or worse can be torn off an open enemy. */
+  /** A component in this condition or worse can be torn off an enemy that is off balance. */
   looseAt: 0.5,
   tearSeconds: 0.6,
-  /** An open enemy with this share of its SI can be finished off. */
+  /** An enemy that is off balance and has this share of its SI can be finished off. */
   finishAt: 0.15,
   heldShots: 3,
   heldShotsIfSlow: 2,
@@ -118,7 +118,7 @@ export const rules = {
   chainBlastDamage: 8,
   wornInCharge: 2,
   slagHeartDamage: 20,
-  slagHeartOpen: 1.5,
+  slagHeartOffBalance: 1.5,
   stormCallerDamage: 10,
 
   lastStandSeconds: 6,
@@ -147,7 +147,7 @@ export interface FighterSpec {
   moduleSlots?: number;
   /** An evade this long before the hit is perfect. */
   perfectSeconds?: number;
-  /** How long it keeps its balance after it was open. */
+  /** How long it keeps its balance after it was off balance. */
   steadySeconds?: number;
   /** It gets up again the first time that it is defeated. */
   getsUp?: boolean;
@@ -209,8 +209,8 @@ export interface Fighter extends FighterSpec {
   evadeJudged: boolean;
   /** True if the present evade was perfect. */
   evadePerfect: boolean;
-  /** While this is above 0, it is off balance and cannot act.  The code calls this open. */
-  openLeft: number;
+  /** While this is above 0, it is off balance and cannot act. */
+  offBalanceLeft: number;
   /** While this is above 0, it cannot be put off balance so easily. */
   steadyLeft: number;
   /** True after it lost its sensors. */
@@ -252,7 +252,7 @@ export interface Threat {
   key: object;
 }
 
-export type OpenCause = "perfect" | "interrupt" | "fall" | "steam" | "trick";
+export type OffBalanceCause = "perfect" | "interrupt" | "fall" | "steam" | "trick";
 
 /** What happened to a component that the player tore off. */
 export type TornFate = "fitted" | "held" | "kept";
@@ -297,7 +297,7 @@ export type FightEvent =
   | { type: "choked" | "caught" | "rose"; side: Side }
   | { type: "emptied"; side: Side; part: Part }
   | { type: "perfect"; side: Side }
-  | { type: "opened"; side: Side; seconds: number; cause: OpenCause }
+  | { type: "offBalance"; side: Side; seconds: number; cause: OffBalanceCause }
   | { type: "steadied"; side: Side }
   | { type: "rushed"; side: Side; weapon: Weapon }
   | { type: "steam"; side: Side }
@@ -366,7 +366,7 @@ export function createFighter(spec: FighterSpec): Fighter {
     evadeAge: Infinity,
     evadeJudged: true,
     evadePerfect: false,
-    openLeft: 0,
+    offBalanceLeft: 0,
     steadyLeft: 0,
     blinded: false,
     tearLeft: 0,
@@ -426,7 +426,7 @@ export function hasBoard(fighter: Fighter, board: BoardId): boolean {
 }
 
 export function chargeRate(fighter: Fighter): number {
-  if (fighter.shutdown || fighter.ventLeft > 0 || fighter.openLeft > 0) {
+  if (fighter.shutdown || fighter.ventLeft > 0 || fighter.offBalanceLeft > 0) {
     return 0;
   }
   const hotFraction =
@@ -460,7 +460,7 @@ export function canFire(fighter: Fighter, weapon: Weapon): boolean {
   return (
     canUse(fighter, weapon) &&
     weapon.charge >= 1 &&
-    !isOpen(fighter) &&
+    !isOffBalance(fighter) &&
     fighter.ventLeft <= 0 &&
     fighter.tearLeft <= 0
   );
@@ -470,12 +470,12 @@ export function canEvade(fighter: Fighter): boolean {
   return (
     legsOf(fighter) !== undefined &&
     fighter.evadeCooldown <= 0 &&
-    !isOpen(fighter)
+    !isOffBalance(fighter)
   );
 }
 
 export function canVent(fighter: Fighter): boolean {
-  return fighter.ventCooldown <= 0 && !isOpen(fighter) && fighter.heat > 0;
+  return fighter.ventCooldown <= 0 && !isOffBalance(fighter) && fighter.heat > 0;
 }
 
 /** True if venting now would also hit the enemy with steam. */
@@ -485,8 +485,8 @@ export function canSteam(fighter: Fighter): boolean {
 }
 
 /** True while a fighter cannot act or defend itself. */
-export function isOpen(fighter: Fighter): boolean {
-  return fighter.openLeft > 0 || fighter.shutdown;
+export function isOffBalance(fighter: Fighter): boolean {
+  return fighter.offBalanceLeft > 0 || fighter.shutdown;
 }
 
 /** Heat that it costs to make a weapon ready at once. */
@@ -504,7 +504,7 @@ export function canRush(fighter: Fighter, weapon: Weapon): boolean {
     canUse(fighter, weapon) &&
     weapon.charge >= rules.rushFrom &&
     weapon.charge < 1 &&
-    !isOpen(fighter) &&
+    !isOffBalance(fighter) &&
     fighter.ventLeft <= 0
   );
 }
@@ -526,7 +526,7 @@ export class Fight {
   readonly tally = {
     perfects: 0,
     evades: 0,
-    opens: 0,
+    offBalances: 0,
     tears: 0,
     rushes: 0,
     steams: 0,
@@ -550,7 +550,7 @@ export class Fight {
   /** SI that the player's Tender drone has repaired. */
   private siRepaired = 0;
   private readonly random: Random;
-  /** The uids of components that came loose while the enemy was open. */
+  /** The uids of components that came loose while the enemy was off balance. */
   private readonly loosened = new Set<number>();
   private volley = 0;
   private threatKeys = new Map<number, object>();
@@ -837,7 +837,7 @@ export class Fight {
     this.enemy.shield = 0;
     this.strikeWithLightning("enemy", 0);
     this.tally.answers += 1;
-    this.open(rules.openAfterSteam, "trick", true);
+    this.unbalance(rules.offBalanceAfterSteam, "trick", true);
   }
 
   /** The player found the answer to a trick. */
@@ -877,7 +877,7 @@ export class Fight {
     this.startTrick("fallen", trickRules.fallenSeconds);
     enemy.heat = 0;
     enemy.shutdown = false;
-    enemy.openLeft = 0;
+    enemy.offBalanceLeft = 0;
     enemy.evadeLeft = 0;
     this.shots = [];
   }
@@ -919,7 +919,7 @@ export class Fight {
     return true;
   }
 
-  /** True if a component would come off an open enemy with one pull. */
+  /** True if a component would come off an enemy that is off balance with one pull. */
   isLoose(part: Part): boolean {
     return (
       isValidTarget(this.enemy, part) &&
@@ -935,7 +935,7 @@ export class Fight {
     }
     const overloaded =
       this.trick?.id === "overload" && target !== "frame" && modelOf(target).kind === "generator";
-    if (!isOpen(enemy) && !overloaded) {
+    if (!isOffBalance(enemy) && !overloaded) {
       return false;
     }
     if (target === "frame") {
@@ -1105,7 +1105,7 @@ export class Fight {
     const { enemy } = this;
     switch (modelOf(part).kind) {
       case "legs":
-        this.open(rules.openAfterFall, "fall", true);
+        this.unbalance(rules.offBalanceAfterFall, "fall", true);
         break;
       case "generator":
         for (const weapon of enemy.weapons) {
@@ -1128,9 +1128,9 @@ export class Fight {
    * Puts the enemy off balance.  Unless it `always` works, it does nothing for a
    * while after the last time.
    */
-  private open(seconds: number, cause: OpenCause, always = false): void {
+  private unbalance(seconds: number, cause: OffBalanceCause, always = false): void {
     const { enemy } = this;
-    if (enemy.si <= 0 || this.isDown || (!always && enemy.steadyLeft > 0 && enemy.openLeft <= 0)) {
+    if (enemy.si <= 0 || this.isDown || (!always && enemy.steadyLeft > 0 && enemy.offBalanceLeft <= 0)) {
       return;
     }
     for (const weapon of enemy.weapons) {
@@ -1140,12 +1140,12 @@ export class Fight {
     if (this.trick !== null && ["grab", "pour", "playDead"].includes(this.trick.id)) {
       this.answer();
     }
-    if (enemy.openLeft <= 0 && hasBoard(this.player, "stormCaller")) {
+    if (enemy.offBalanceLeft <= 0 && hasBoard(this.player, "stormCaller")) {
       this.strike(rules.stormCallerDamage, "stormCaller");
     }
-    enemy.openLeft = Math.max(enemy.openLeft, seconds);
-    this.tally.opens += 1;
-    this.events.push({ type: "opened", side: "enemy", seconds, cause });
+    enemy.offBalanceLeft = Math.max(enemy.offBalanceLeft, seconds);
+    this.tally.offBalances += 1;
+    this.events.push({ type: "offBalance", side: "enemy", seconds, cause });
   }
 
   /** Starts aiming.  The weapon fires by itself when the time runs out. */
@@ -1182,7 +1182,7 @@ export class Fight {
     if (steams) {
       this.tally.steams += 1;
       this.events.push({ type: "steam", side });
-      this.open(rules.openAfterSteam, "steam", true);
+      this.unbalance(rules.offBalanceAfterSteam, "steam", true);
       this.addHeat("enemy", rules.steamHeat);
     }
     return true;
@@ -1214,9 +1214,9 @@ export class Fight {
     fighter.evadeCooldown = Math.max(0, fighter.evadeCooldown - seconds);
     fighter.evadeAge += seconds;
     fighter.tearLeft = Math.max(0, fighter.tearLeft - seconds);
-    if (fighter.openLeft > 0) {
-      fighter.openLeft = Math.max(0, fighter.openLeft - seconds);
-      if (fighter.openLeft <= 0) {
+    if (fighter.offBalanceLeft > 0) {
+      fighter.offBalanceLeft = Math.max(0, fighter.offBalanceLeft - seconds);
+      if (fighter.offBalanceLeft <= 0) {
         fighter.steadyLeft = fighter.steadySeconds ?? rules.steadySeconds;
         this.events.push({ type: "steadied", side });
       }
@@ -1416,7 +1416,7 @@ export class Fight {
       }
       if (hasBoard(fighter, "slagHeart")) {
         this.strike(rules.slagHeartDamage, "slagHeart");
-        this.open(rules.slagHeartOpen, "steam", true);
+        this.unbalance(rules.slagHeartOffBalance, "steam", true);
       }
     }
   }
@@ -1459,8 +1459,8 @@ export class Fight {
       (this[side].damageDealt ?? 1);
     if (defender.shutdown) {
       factor *= rules.shutdownDamageTaken;
-    } else if (defender.openLeft > 0 && target === "frame") {
-      factor *= rules.openDamageTaken;
+    } else if (defender.offBalanceLeft > 0 && target === "frame") {
+      factor *= rules.offBalanceDamageTaken;
     }
     if (side === "enemy" && weapon.id === punch.id) {
       const armed = this.enemy.parts.some((p) => isWorking(p) && modelOf(p).kind === "weapon");
@@ -1503,7 +1503,7 @@ export class Fight {
     }
     if (side === "player" && this.trick?.id === "playDead") {
       this.events.push({ type: "caught", side: "enemy" });
-      this.open(trickRules.openAfterTrick, "trick", true);
+      this.unbalance(trickRules.offBalanceAfterTrick, "trick", true);
     } else if (side === "player" && this.trick?.id === "pour" && target === "frame") {
       this.addHeat("enemy", siDamage * trickRules.pourHeat);
     }
@@ -1564,13 +1564,13 @@ export class Fight {
     fighter.evadePerfect = true;
     this.tally.perfects += 1;
     this.events.push({ type: "perfect", side: "player" });
-    this.openAfterEvade(shot);
+    this.unbalanceAfterEvade(shot);
   }
 
-  /** In a flurry, only the last attack opens the enemy, and better if all were perfect. */
-  private openAfterEvade({ flurry, weapon }: Shot): void {
+  /** In a flurry, only the last attack puts the enemy off balance, for longer if all were perfect. */
+  private unbalanceAfterEvade({ flurry, weapon }: Shot): void {
     if (flurry === undefined) {
-      this.open(rules.openAfterPerfect, "perfect");
+      this.unbalance(rules.offBalanceAfterPerfect, "perfect");
       return;
     }
     flurry.perfects += 1;
@@ -1582,7 +1582,7 @@ export class Fight {
       if (all) {
         this.tally.answers += 1;
       }
-      this.open(all ? trickRules.openAfterFlurry : rules.openAfterPerfect, "perfect", all);
+      this.unbalance(all ? trickRules.offBalanceAfterFlurry : rules.offBalanceAfterPerfect, "perfect", all);
     }
   }
 
@@ -1597,7 +1597,7 @@ export class Fight {
     }
     // An enemy that locks on or plays a trick holds still.
     const still =
-      isOpen(defender) ||
+      isOffBalance(defender) ||
       (side === "player" && (this.trick !== null || defender.weapons.some((w) => w.aim?.locked === true)));
     const dodge = still ? 0 : (legsOf(defender)?.dodge ?? 0);
     if (this.random() < dodge * (weapon.precise === true ? 0.5 : 1)) {
@@ -1643,15 +1643,15 @@ export class Fight {
         side === "enemy" &&
         weapon.tears === true &&
         (damage >= target.durability - 0.001 || target === this.stolen);
-      const wasOpen =
-        isOpen(fighter) ||
+      const wasOffBalance =
+        isOffBalance(fighter) ||
         (this.trick?.id === "overload" && modelOf(target).kind === "generator");
       this.knockBack(side, target);
       if (torn) {
         this.takePart(target);
       } else {
         this.damagePart(side, target, damage);
-        if (side === "enemy" && wasOpen) {
+        if (side === "enemy" && wasOffBalance) {
           this.loosened.add(target.uid);
         }
       }
@@ -1697,9 +1697,9 @@ export class Fight {
         }
         if (locked === true) {
           this.tally.answers += 1;
-          this.open(trickRules.openAfterLocked, "trick", true);
+          this.unbalance(trickRules.offBalanceAfterLocked, "trick", true);
         } else {
-          this.open(rules.openAfterInterrupt, "interrupt");
+          this.unbalance(rules.offBalanceAfterInterrupt, "interrupt");
         }
       }
     } else {
@@ -1728,7 +1728,7 @@ export class Fight {
       this.lostPart(part);
       if (this.trick?.id === "overload" && modelOf(part).kind === "generator") {
         this.answer();
-        this.open(trickRules.openAfterTrick, "trick", true);
+        this.unbalance(trickRules.offBalanceAfterTrick, "trick", true);
       }
       if (hasBoard(this.player, "chainBlast")) {
         this.events.push({ type: "board", side: "enemy", board: "chainBlast", damage: 0 });

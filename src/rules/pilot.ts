@@ -7,7 +7,7 @@ import {
   canUse,
   canVent,
   chargeRate,
-  isOpen,
+  isOffBalance,
   rules,
   sensorsOf,
   shotHeat,
@@ -47,7 +47,7 @@ export class EnemyPilot {
 
   step(fight: Fight, seconds: number): void {
     const { enemy } = fight;
-    if (fight.winner !== null || isOpen(enemy)) {
+    if (fight.winner !== null || isOffBalance(enemy)) {
       return;
     }
     const storm = fight.trick?.id === "storm";

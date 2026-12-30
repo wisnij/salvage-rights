@@ -182,7 +182,7 @@ export class Sound {
   }
 
   /** An enemy loses its balance. */
-  opened(): void {
+  offBalance(): void {
     this.tone("sawtooth", 300, 90, 0.5, 0.12);
   }
 

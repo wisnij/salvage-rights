@@ -84,7 +84,7 @@ damage.  This never happens to the player.  These things put an enemy off balanc
 
 After a perfect evade or an interrupt has put it off balance, these two do not work again
 for a few seconds, so the player cannot keep it there all the time.  The other causes
-always work.  The code calls this state `open`.
+always work.
 
 ### Tearing off components
 

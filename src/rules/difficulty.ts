@@ -17,7 +17,7 @@ export interface Difficulty {
   /** True if the player sees how to defeat each enemy before a fight. */
   /** An evade this long before the hit is perfect. */
   perfectSeconds: number;
-  /** After it was open, an enemy keeps its balance for this long. */
+  /** After it was off balance, an enemy keeps its balance for this long. */
   steadySeconds: number;
   /** Multiplies the time between the tricks of an enemy. */
   trickPace: number;

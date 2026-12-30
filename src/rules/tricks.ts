@@ -35,7 +35,7 @@ export const trickRules = {
 
   lockedAim: 1.7,
   lockedDamage: 1.4,
-  openAfterLocked: 2.2,
+  offBalanceAfterLocked: 2.2,
 
   flurryAttacks: 3,
   flurryGap: 1.2,
@@ -43,7 +43,7 @@ export const trickRules = {
   flurryHeat: 0.4,
   /** The evade is ready again this soon during a flurry. */
   flurryEvadeCooldown: 0.5,
-  openAfterFlurry: 3.5,
+  offBalanceAfterFlurry: 3.5,
 
   overloadSeconds: 7,
   thrownDamage: 40,
@@ -66,7 +66,7 @@ export const trickRules = {
   stormStrikes: 4,
   stormDamage: 9,
 
-  openAfterTrick: 3,
+  offBalanceAfterTrick: 3,
 
   fallenSeconds: 3.5,
   /** The share of its SI that it gets up with. */

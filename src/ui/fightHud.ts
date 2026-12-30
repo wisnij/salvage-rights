@@ -11,7 +11,7 @@ import {
   chargeRate,
   flightTime,
   isOnline,
-  isOpen,
+  isOffBalance,
   legsOf,
   rules,
   rushHeat,
@@ -224,7 +224,7 @@ class TargetButton {
     this.root.classList.toggle("tearable", tearable);
     this.durability.set(part === null ? enemy.si / enemy.maxSi : partCondition(part));
     if (part === null) {
-      this.root.classList.toggle("exposed", isOpen(enemy) && fight.winner === null);
+      this.root.classList.toggle("exposed", isOffBalance(enemy) && fight.winner === null);
       return;
     }
     this.root.classList.toggle("loose", fight.isLoose(part));
@@ -361,8 +361,8 @@ export class FightHud {
   private weapons: WeaponButton[] = [];
   private ownParts: { part: Part; bar: Bar; root: HTMLElement }[] = [];
   private storm = 0;
-  /** How long the present opening lasts in all. */
-  private openTotal = 0;
+  /** How long the enemy is off balance this time, in all. */
+  private offBalanceTotal = 0;
   private lastFloat = { text: "", time: 0 };
 
   /** With `hints`, it says how to answer a trick. */
@@ -469,18 +469,18 @@ export class FightHud {
       .sort((a, b) => a.aim!.secondsLeft - b.aim!.secondsLeft)[0];
     const aim = winner === null ? (next?.aim ?? null) : null;
     this.storm = Math.max(0, this.storm - seconds);
-    const open = winner === null && enemy.openLeft > 0;
-    this.openTotal = open ? Math.max(this.openTotal, enemy.openLeft) : 0;
+    const offBalance = winner === null && enemy.offBalanceLeft > 0;
+    this.offBalanceTotal = offBalance ? Math.max(this.offBalanceTotal, enemy.offBalanceLeft) : 0;
     const failing = winner === null ? player.lastStand : null;
     const trick = winner === null ? trickNotice(this.fight, this.hints) : null;
     const timer = this.fight.trick ?? aim;
     this.notice.classList.toggle(
       "visible",
-      winner === null && (aim !== null || trick !== null || open || failing !== null || this.storm > 0),
+      winner === null && (aim !== null || trick !== null || offBalance || failing !== null || this.storm > 0),
     );
-    this.notice.classList.toggle("open", open && failing === null);
+    this.notice.classList.toggle("off-balance", offBalance && failing === null);
     this.notice.classList.toggle("trick", trick !== null && failing === null);
-    this.notice.classList.toggle("storm", trick === null && aim === null && !open && failing === null);
+    this.notice.classList.toggle("storm", trick === null && aim === null && !offBalance && failing === null);
     if (failing !== null) {
       setText(this.noticeText, "Your frame is failing.  Finish the enemy now");
       this.noticeBar.set(failing / rules.lastStandSeconds);
@@ -491,9 +491,9 @@ export class FightHud {
       const at = aim.target === "frame" ? "frame" : modelOf(aim.target).shortName.toLowerCase();
       setText(this.noticeText, `${next.model.shortName} is aiming at your ${at}`);
       this.noticeBar.set(1 - aim.secondsLeft / aim.totalSeconds);
-    } else if (open) {
+    } else if (offBalance) {
       setText(this.noticeText, "It is off balance");
-      this.noticeBar.set(enemy.openLeft / this.openTotal);
+      this.noticeBar.set(enemy.offBalanceLeft / this.offBalanceTotal);
     } else if (this.storm > 0) {
       const target = player.heat >= enemy.heat ? "you" : enemy.name;
       setText(this.noticeText, `Lightning will strike ${target}`);
@@ -664,7 +664,7 @@ export class FightHud {
       case "perfect":
         this.float(locate(event.side, "frame"), "Perfect!", "critical");
         break;
-      case "opened":
+      case "offBalance":
         this.float(locate(event.side, "frame"), event.cause === "fall" ? "It fell!" : "Off balance!", "good");
         break;
       case "torn": {

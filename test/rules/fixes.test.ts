@@ -38,7 +38,7 @@ function newFight(player: string[], enemy: string[], extra: Partial<FighterSpec>
     }
   };
   const tear = (id: string) => {
-    fight.enemy.openLeft = 3;
+    fight.enemy.offBalanceLeft = 3;
     fight.player.tearLeft = 0;
     theirs(id).durability = 1;
     expect(fight.tear(theirs(id))).toBe(true);
@@ -74,7 +74,7 @@ describe("a stolen weapon", () => {
     wait(trickRules.grabSeconds + 0.1);
     expect(fight.stolen).toBe(hammer);
     mine("bulb").durability = 0;
-    fight.enemy.openLeft = 2;
+    fight.enemy.offBalanceLeft = 2;
     fight.tear(hammer);
     expect(fight.player.parts).toContain(hammer);
     expect(hammer.slot).toBe(1);
@@ -159,7 +159,7 @@ describe("fair fights", () => {
 
   it("limit what a Tender drone repairs, and keep it out of the last stand", () => {
     const { fight, wait } = newFight(["bulb", "tender"], [], { si: 40 });
-    fight.enemy.openLeft = 200;
+    fight.enemy.offBalanceLeft = 200;
     wait(100);
     expect(fight.player.si).toBeCloseTo(40 + rules.mostSiRepair);
     fight.player.si = 0;

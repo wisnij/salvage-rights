@@ -4,7 +4,7 @@ import {
   canSteam,
   chargeRate,
   Fight,
-  isOpen,
+  isOffBalance,
   rules,
   type FighterSpec,
   type Side,
@@ -154,7 +154,7 @@ describe("each control board", () => {
   it("Hard Pull and Deep Magazine reward tearing", () => {
     const fight = fightWith("hardPull", ["lancet", "breaker", "drum"], ["rattler"]);
     fight.player.boards = ["hardPull", "deepMagazine"];
-    fight.enemy.openLeft = 3;
+    fight.enemy.offBalanceLeft = 3;
     partOf(fight, "enemy", "rattler").durability = 1;
     fight.tear(partOf(fight, "enemy", "rattler"));
     expect(100 - fight.enemy.si).toBeCloseTo(rules.hardPullDamage);
@@ -193,10 +193,10 @@ describe("each control board", () => {
     expect(seconds("longhammer")).toBeCloseTo(seconds("lancet") * rules.wornInCharge);
   });
 
-  it("Magnet takes weapons that are not loose, but only from an open enemy", () => {
+  it("Magnet takes weapons that are not loose, but only from an enemy that is off balance", () => {
     const fight = fightWith("magnet", [], ["rattler", "drum"]);
     expect(fight.canTear(partOf(fight, "enemy", "rattler"))).toBe(false);
-    fight.enemy.openLeft = 1;
+    fight.enemy.offBalanceLeft = 1;
     expect(fight.canTear(partOf(fight, "enemy", "rattler"))).toBe(true);
     expect(fight.canTear(partOf(fight, "enemy", "drum"))).toBe(false);
   });
@@ -206,11 +206,11 @@ describe("each control board", () => {
     fight.player.heat = 99;
     strike(fight, "lancet", "frame");
     expect(fight.player.shutdown).toBe(true);
-    expect(isOpen(fight.enemy)).toBe(true);
+    expect(isOffBalance(fight.enemy)).toBe(true);
     expect(100 - fight.enemy.si).toBeGreaterThan(rules.slagHeartDamage);
   });
 
-  it("Storm Caller strikes once for each opening", () => {
+  it("Storm Caller strikes once each time that the enemy loses its balance", () => {
     const fight = fightWith("stormCaller", ["walker"], ["lancet"]);
     evade(fight, "lancet", 0.3);
     expect(100 - fight.enemy.si).toBeCloseTo(rules.stormCallerDamage);
