@@ -69,12 +69,14 @@ interface Skill {
   tears: number;
   /** Chance to rush a weapon, each time that nothing is ready. */
   rushes: number;
+  /** Chance to know the answer to a trick. */
+  answers: number;
 }
 
 const skills: Skill[] = [
-  { name: "novice", reaction: 1.3, evades: 0.15, vents: false, heatLimit: 95, aimsAtWeapons: 0.2, interrupts: false, perfect: 0.05, tears: 0.4, rushes: 0.02 },
-  { name: "average", reaction: 0.9, evades: 0.45, vents: true, heatLimit: 85, aimsAtWeapons: 0.45, interrupts: false, perfect: 0.35, tears: 0.8, rushes: 0.15 },
-  { name: "expert", reaction: 0.55, evades: 0.8, vents: true, heatLimit: 80, aimsAtWeapons: 0.6, interrupts: true, perfect: 0.75, tears: 1, rushes: 0.35 },
+  { name: "novice", reaction: 1.3, evades: 0.15, vents: false, heatLimit: 95, aimsAtWeapons: 0.2, interrupts: false, perfect: 0.05, tears: 0.4, rushes: 0.1, answers: 0.15 },
+  { name: "average", reaction: 0.9, evades: 0.45, vents: true, heatLimit: 85, aimsAtWeapons: 0.45, interrupts: false, perfect: 0.35, tears: 0.8, rushes: 0.4, answers: 0.5 },
+  { name: "expert", reaction: 0.55, evades: 0.8, vents: true, heatLimit: 80, aimsAtWeapons: 0.6, interrupts: true, perfect: 0.75, tears: 1, rushes: 0.7, answers: 0.85 },
 ];
 
 function seeded(seed: number): Random {
@@ -95,6 +97,8 @@ function playFight(run: Run, option: FightOption, skill: Skill, random: Random):
   const { player, enemy } = fight;
   let wait = skill.reaction;
   const considered = new Set<Weapon>();
+  let trick: object | null = null;
+  let answers = false;
   let judged: object | null = null;
   let evadeAt: number | null = null;
   let opening = 0;
@@ -106,7 +110,7 @@ function playFight(run: Run, option: FightOption, skill: Skill, random: Random):
     // Once for each attack, it decides whether to evade, and how well.
     const threat = fight.threat();
     const safe = legsOf(player)?.evadeSeconds ?? 0;
-    if (threat !== null && threat.key !== judged && threat.last <= safe) {
+    if (threat !== null && threat.key !== judged && threat.evadable && threat.last <= safe) {
       judged = threat.key;
       evadeAt = null;
       if (random() < skill.evades) {
@@ -116,6 +120,17 @@ function playFight(run: Run, option: FightOption, skill: Skill, random: Random):
     if (evadeAt !== null && threat !== null && threat.first <= evadeAt && canEvade(player)) {
       fight.evade("player");
       evadeAt = null;
+    }
+    // Once for each trick, it decides whether to give the right answer.
+    const locked = enemy.weapons.find((w) => w.aim?.locked === true);
+    const now = fight.trick ?? locked?.aim ?? null;
+    if (now !== trick) {
+      trick = now;
+      answers = random() < skill.answers;
+    }
+    const overloaded = enemy.parts.find((p) => isWorking(p) && modelOf(p).kind === "generator");
+    if (answers && fight.trick?.id === "overload" && overloaded !== undefined && fight.tear(overloaded)) {
+      continue;
     }
     // Once for each opening, it decides whether to tear something off.
     const open = isOpen(enemy);
@@ -135,7 +150,13 @@ function playFight(run: Run, option: FightOption, skill: Skill, random: Random):
       }
     }
     wait -= step;
-    if (wait > 0) {
+    if (wait > 0 || fight.winner !== null || fight.isDown) {
+      continue;
+    }
+    if (answers && fight.trick?.id === "storm" && player.heat >= enemy.heat - 5) {
+      if (canVent(player)) {
+        fight.vent("player");
+      }
       continue;
     }
     if (skill.vents && player.heat > 60 && canVent(player)) {
@@ -185,6 +206,13 @@ function playFight(run: Run, option: FightOption, skill: Skill, random: Random):
       random() < skill.aimsAtWeapons
     ) {
       target = working[0]?.part ?? "frame";
+    }
+    if (answers && locked?.part) {
+      target = locked.part;
+    } else if (answers && fight.trick?.id === "overload" && overloaded !== undefined) {
+      target = overloaded;
+    } else if (answers && fight.trick?.id === "pour") {
+      target = "frame";
     }
     fight.fire("player", weapon, target);
     considered.delete(weapon);

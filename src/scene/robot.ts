@@ -99,6 +99,10 @@ export class RobotModel {
   private shiver = 0;
   private smokeWait = 0;
   private dead = false;
+  /** True while it lies on the ground, but is not defeated. */
+  down = false;
+  /** The color of all its lights, or null for the usual ones. */
+  private readonly glow: number | null;
   /** How far it leans back because it lost its balance, from 0 to 1. */
   private stagger = 0;
   /** How far it was pushed back by a heavy hit, from 0 to 1. */
@@ -109,10 +113,11 @@ export class RobotModel {
   private readonly shield: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private shieldHit = 0;
 
-  constructor(effects: Effects, style: Origin, size: number) {
+  constructor(effects: Effects, style: Origin, size: number, glow: number | null = null) {
     this.effects = effects;
     this.style = style;
-    this.torsoMaterials = createMaterials(palettes[style]);
+    this.glow = glow;
+    this.torsoMaterials = createMaterials(this.palette(style));
     this.torsoColors = keepColors(this.torsoMaterials);
     this.torso = torsoShape(style).build(this.torsoMaterials);
     this.upper.add(this.torso);
@@ -163,7 +168,7 @@ export class RobotModel {
     for (const part of parts) {
       const { kind } = modelOf(part);
       const slot = slotOf(part);
-      const materials = createMaterials(palettes[part.origin]);
+      const materials = createMaterials(this.palette(part.origin));
       const shape = partShape(part.model);
       const group = shape.builder.build(materials);
       const rest = new THREE.Vector3();
@@ -203,13 +208,23 @@ export class RobotModel {
     }
     // Fists fill any arm without a weapon.
     for (const hand of [0, 1].filter((slot) => !armed.has(slot))) {
-      const materials = createMaterials(palettes[this.style]);
+      const materials = createMaterials(this.palette(this.style));
       const group = partShape("punch").builder.build(materials);
       group.position.set(...weaponMounts[hand]!);
       this.upper.add(group);
       this.fists.push({ group, materials });
     }
     this.upper.position.y = this.hipHeight + 0.62;
+  }
+
+  private palette(origin: Origin): (typeof palettes)[Origin] {
+    const palette = palettes[origin];
+    return this.glow === null ? palette : { ...palette, glow: this.glow };
+  }
+
+  /** Allows a component that was taken off to come back. */
+  receive(part: Part): void {
+    this.gone.delete(part.uid);
   }
 
   /** Takes a component off the model, and returns it. */
@@ -360,7 +375,7 @@ export class RobotModel {
   update(seconds: number, fighter: Fighter | null): void {
     this.time += seconds;
     const heat = fighter?.heat ?? 0;
-    const shutdown = fighter?.shutdown ?? false;
+    const shutdown = this.down || (fighter?.shutdown ?? false);
     const frameDamage = fighter === null ? 0 : 1 - fighter.si / fighter.maxSi;
 
     // Damage and light
@@ -426,7 +441,7 @@ export class RobotModel {
     const lift = hovers ? 0.12 + Math.sin(this.time * 2.2) * 0.07 : 0;
     const limp = legs === undefined || !isWorking(legs.part) ? 0.12 : 0;
     // Without legs, the body lies on the ground.
-    const drop = legs === undefined ? this.hipHeight - 0.35 : limp > 0 ? 0.3 : 0;
+    const drop = legs === undefined ? this.hipHeight - 0.35 : this.down ? 0.5 : limp > 0 ? 0.3 : 0;
     this.sunk += (drop - this.sunk) * Math.min(1, seconds * 9);
     const open = (fighter?.openLeft ?? 0) > 0;
     this.stagger += ((open ? 1 : 0) - this.stagger) * Math.min(1, seconds * (open ? 12 : 5));

@@ -17,6 +17,7 @@ import {
   type Weapon,
 } from "./fight.ts";
 import { isWorking, modelOf } from "./parts.ts";
+import { thresholds, trickRules, type TrickId } from "./tricks.ts";
 
 const minDelay = 0.35;
 const maxDelay = 1.2;
@@ -30,11 +31,18 @@ export class EnemyPilot {
   private delay: number;
   /** True once it has decided whether to evade the shot in the air. */
   private sawShot = false;
+  /** Seconds until it may use its trick. */
+  private trickIn: number;
+  /** How many of its events a boss has used. */
+  private tricksUsed = 0;
 
   constructor(habits: Habits, random: Random) {
     this.habits = habits;
     this.random = random;
     this.delay = 1 + this.nextDelay();
+    const { trick, trickPace = 1 } = habits;
+    // Tricks that depend on its SI can start at any time.
+    this.trickIn = trick !== undefined && thresholds[trick] !== undefined ? 0 : trickRules.firstAfter * trickPace;
   }
 
   step(fight: Fight, seconds: number): void {
@@ -42,11 +50,15 @@ export class EnemyPilot {
     if (fight.winner !== null || isOpen(enemy)) {
       return;
     }
+    const storm = fight.trick?.id === "storm";
+    if ((fight.trick !== null && !storm) || this.considerTrick(fight, seconds)) {
+      return;
+    }
     this.considerEvading(fight);
     this.considerSwapping(fight);
 
     const aiming = enemy.weapons.filter((weapon) => weapon.aim !== null);
-    if (enemy.heat > ventAt && aiming.length === 0 && canVent(enemy)) {
+    if (enemy.heat > ventAt && !storm && aiming.length === 0 && canVent(enemy)) {
       fight.vent("enemy");
       return;
     }
@@ -60,14 +72,78 @@ export class EnemyPilot {
       return;
     }
     this.delay = this.nextDelay();
-    const warning = sensorsOf(fight.player)?.warningSeconds ?? 0;
-    fight.aim(
-      "enemy",
-      weapon,
-      this.chooseTarget(fight),
-      weapon.model.aimSeconds * this.habits.aimFactor * (enemy.blinded ? rules.blindedAim : 1) +
-        warning,
-    );
+    const hurry = fight.hurry ? trickRules.playDeadAim : 1;
+    fight.hurry = false;
+    fight.aim("enemy", weapon, this.chooseTarget(fight), this.aimSeconds(fight, weapon) * hurry);
+  }
+
+  private aimSeconds({ player, enemy }: Fight, weapon: Weapon): number {
+    const seconds = weapon.model.aimSeconds * this.habits.aimFactor * (enemy.blinded ? rules.blindedAim : 1);
+    return seconds + (sensorsOf(player)?.warningSeconds ?? 0);
+  }
+
+  /** Starts its trick if it is time for it. */
+  private considerTrick(fight: Fight, seconds: number): boolean {
+    const { trick, trickPace = 1, trickTime = 1 } = this.habits;
+    this.trickIn -= seconds;
+    if (trick === undefined || this.trickIn > 0 || fight.trick !== null) {
+      return false;
+    }
+    const { enemy } = fight;
+    const steps = thresholds[trick];
+    if (steps !== undefined) {
+      const next = steps[this.tricksUsed];
+      if (next === undefined || enemy.si > enemy.maxSi * next) {
+        return false;
+      }
+      if (trick === "grab" && fight.stolen !== null) {
+        return false;
+      }
+      this.tricksUsed += 1;
+      this.trickIn = trickRules.bossPause;
+      this.startEvent(fight, trick, trickTime);
+      return true;
+    }
+    const guns = enemy.weapons
+      .filter((w) => w.part !== null && canUse(enemy, w))
+      .sort((a, b) => b.model.chargeSeconds - a.model.chargeSeconds);
+    const gun = trick === "lockedShot" ? guns[0] : guns.at(-1);
+    if (gun === undefined || enemy.ventLeft > 0 || enemy.weapons.some((w) => w.aim !== null)) {
+      return false;
+    }
+    this.trickIn = (trickRules.againAfter + this.random() * trickRules.againSpread) * trickPace;
+    this.delay = this.nextDelay();
+    const target = this.chooseTarget(fight);
+    if (trick === "lockedShot") {
+      fight.lockOn(gun, target, this.aimSeconds(fight, gun));
+    } else {
+      fight.startFlurry(gun, target, this.aimSeconds(fight, gun));
+    }
+    return true;
+  }
+
+  private startEvent(fight: Fight, trick: TrickId, time: number): void {
+    switch (trick) {
+      case "overload":
+        if (fight.enemy.parts.some((p) => isWorking(p) && modelOf(p).kind === "generator")) {
+          fight.startTrick("overload", trickRules.overloadSeconds * time);
+        }
+        break;
+      case "playDead":
+        fight.startTrick("playDead", trickRules.playDeadSeconds);
+        break;
+      case "grab":
+        fight.startTrick("grab", trickRules.grabSeconds * time);
+        break;
+      case "pour":
+        fight.startTrick("pour", trickRules.pourSeconds);
+        break;
+      case "storm":
+        fight.startTrick("storm", trickRules.stormWindup, trickRules.stormStrikes);
+        break;
+      default:
+        break;
+    }
   }
 
   /** The heaviest gun that is ready.  It only punches if no gun is ready soon. */

@@ -90,6 +90,11 @@ export interface RunStats {
   perfects: number;
   /** Components torn off in fights. */
   tears: number;
+  /** How the player fights.  The last enemy copies it. */
+  shotsFaced: number;
+  shotsEvaded: number;
+  frameShots: number;
+  partShots: number;
 }
 
 /** Plain data, so that it can be saved. */
@@ -124,6 +129,21 @@ export const siPerScrap = 4;
 const partRepairFactor = 0.6;
 const firstWeaponCondition = 0.75;
 
+function noStats(): RunStats {
+  return {
+    fightsWon: 0,
+    partsTaken: 0,
+    scrapFound: 0,
+    fightSeconds: 0,
+    perfects: 0,
+    tears: 0,
+    shotsFaced: 0,
+    shotsEvaded: 0,
+    frameShots: 0,
+    partShots: 0,
+  };
+}
+
 export function startRun(random: Random, difficulty: DifficultyId = "normal"): Run {
   const run: Run = {
     version: runVersion,
@@ -141,7 +161,7 @@ export function startRun(random: Random, difficulty: DifficultyId = "normal"): R
     levels: { hull: 0, plating: 0, mount: 0, bay: 0, rack: 0 },
     options: [],
     seen: [],
-    stats: { fightsWon: 0, partsTaken: 0, scrapFound: 0, fightSeconds: 0, perfects: 0, tears: 0 },
+    stats: noStats(),
   };
   run.options = createOptions(run, random);
   return run;
@@ -398,6 +418,42 @@ function createFightOption(
   };
 }
 
+/** The enemy that is a copy of the player's robot. */
+const copyId = "berth";
+const copySi = 1.15;
+
+/** Models that the copy gets if the player has nothing of a kind. */
+const copyBasics: [PartKind, string][] = [
+  ["generator", "drum"],
+  ["radiator", "loop"],
+  ["legs", "walker"],
+  ["sensors", "optics"],
+];
+
+/** Gives the last enemy the components that the player has now. */
+function updateCopy(run: Run): void {
+  const option = run.options.find((o) => o.type === "fight" && o.enemy === copyId);
+  if (option?.type !== "fight") {
+    return;
+  }
+  const copy = (part: Part): Part => ({ ...createPart(part.model, 1, part.origin), slot: part.slot });
+  const own = (kind: PartKind): Part[] =>
+    partsOfKind(run, kind).sort((a, b) => modelOf(b).scrap - modelOf(a).scrap);
+  const guns = own("weapon").slice(0, 3).map(copy);
+  for (const id of ["lancet", "longhammer"]) {
+    if (guns.length < 2) {
+      guns.push(createPart(id));
+    }
+  }
+  const others = copyBasics.flatMap(([kind, basic]) => {
+    const parts = own(kind).map(copy);
+    return parts.length > 0 ? parts : [createPart(basic)];
+  });
+  option.parts = assignSlots([...guns, ...others, ...own("module").slice(0, 1).map(copy)]);
+  option.spares = run.spares.map((part) => createPart(part.model, 1, part.origin));
+  option.si = Math.round(maxSi(run) * copySi * findDifficulty(run.difficulty).enemySi);
+}
+
 export function createOptions(run: Run, random: Random): StopOption[] {
   const local = enemyDesigns.filter((enemy) => enemy.area === run.area);
   if (isBossStop(run)) {
@@ -475,7 +531,8 @@ export function enemySpec(run: Run, option: FightOption): FighterSpec {
     name: design.name,
     si: option.si,
     maxSi: option.si,
-    armor: design.armor,
+    armor: design.id === copyId ? run.levels.plating : design.armor,
+    getsUp: design.id === copyId,
     parts: option.parts,
     spares: option.spares,
     thermalTaken: design.thermalTaken,
@@ -487,9 +544,24 @@ export function enemySpec(run: Run, option: FightOption): FighterSpec {
 
 /** How an enemy behaves at the difficulty of this run. */
 export function enemyHabits(run: Run, design: EnemyDesign): Habits {
-  const { aimTime, attackDelay } = findDifficulty(run.difficulty);
+  const { aimTime, attackDelay, trickPace } = findDifficulty(run.difficulty);
+  const { shotsFaced, shotsEvaded, frameShots, partShots } = run.stats;
+  const share = (part: number, all: number, low: number, high: number): number =>
+    Math.min(high, Math.max(low, all > 0 ? part / all : low));
+  const copied =
+    design.id === copyId
+      ? {
+          evades: share(shotsEvaded, shotsFaced, 0.2, 0.6),
+          frameFocus: share(frameShots, frameShots + partShots, 0.3, 0.75),
+        }
+      : {};
   return {
     ...design.habits,
+    ...copied,
+    // The first enemy of a run has nothing but normal attacks.
+    trick: run.area === 0 && run.stop === 0 ? undefined : design.trick,
+    trickPace,
+    trickTime: aimTime,
     aimFactor: design.habits.aimFactor * aimTime,
     delayFactor: (design.habits.delayFactor ?? 1) * attackDelay,
   };
@@ -518,6 +590,10 @@ export function finishFight(
   run.stats.fightSeconds += fight.time;
   run.stats.perfects += fight.tally.perfects;
   run.stats.tears += fight.tally.tears;
+  run.stats.shotsFaced += fight.tally.faced;
+  run.stats.shotsEvaded += fight.tally.evades;
+  run.stats.frameShots += fight.tally.frameShots;
+  run.stats.partShots += fight.tally.partShots;
   run.si = Math.ceil(fight.player.si);
   run.parts = fight.player.parts.filter(isWorking);
   run.spares = fight.player.spares.filter(isWorking);
@@ -577,6 +653,7 @@ export function leaveWorkshop(run: Run): void {
     breakDown(run, part);
   }
   run.phase = "choose";
+  updateCopy(run);
 }
 
 /** Reads a saved run, or returns null if it cannot be used. */
@@ -590,7 +667,7 @@ export function parseRun(text: string | null): Run | null {
     if (run.version !== runVersion) {
       return null;
     }
-    run.stats = { ...run.stats, perfects: run.stats.perfects ?? 0, tears: run.stats.tears ?? 0 };
+    run.stats = { ...noStats(), ...run.stats };
     findDifficulty(run.difficulty); // Throws if it is unknown.
     const parts = [
       ...run.parts,

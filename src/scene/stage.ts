@@ -13,7 +13,7 @@ import {
   type Target,
   type Weapon,
 } from "../rules/fight.ts";
-import type { Part, WeaponModel } from "../rules/parts.ts";
+import { isWorking, modelOf, type Part, type WeaponModel } from "../rules/parts.ts";
 import { damageColors, Effects } from "./effects.ts";
 import { Environment } from "./environment.ts";
 import { Finisher } from "./finisher.ts";
@@ -80,6 +80,8 @@ export class Stage {
   private nextRegion: Region | null = null;
   /** How much the camera is drawn to the enemy, from 0 to 1. */
   private focus = 0;
+  /** Seconds until a trick is drawn again. */
+  private trickWait = 0;
   private size = { width: 1, height: 1 };
   private time = 0;
   private readonly calmMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -131,7 +133,8 @@ export class Stage {
     this.enemy = null;
     this.enemySize = design?.size ?? 1;
     if (design !== null) {
-      this.enemy = new RobotModel(this.effects, design.style, design.size);
+      // The copy of the player's robot has red lights, to tell the two apart.
+      this.enemy = new RobotModel(this.effects, design.style, design.size, design.id === "berth" ? 0xff3a28 : null);
       this.enemy.root.position.copy(enemySpot);
       this.enemy.root.position.z -= (design.size - 1) * 2.4;
       this.enemy.root.rotation.y = -0.12;
@@ -261,6 +264,31 @@ export class Stage {
       case "torn":
         this.showTear(robot, other, event.part, fight);
         break;
+      case "stolen":
+        this.showTheft(event.part, fight);
+        break;
+      case "thrown":
+        this.showThrow(robot, event.part);
+        break;
+      case "trick":
+        if (event.trick === "fallen") {
+          const at = robot.targetPosition("frame");
+          this.effects.explosion(at, 1.6);
+          this.effects.chunks(at, 10);
+        } else if (event.trick === "playDead") {
+          for (let i = 0; i < 8; i++) {
+            this.effects.puff(robot.root.position, { color: 0xa09080, size: 0.7, rise: 0.8 });
+          }
+        }
+        break;
+      case "choked":
+        this.effects.explosion(robot.targetPosition("frame"), 1.8, 0xff7a2a);
+        break;
+      case "rose":
+        this.effects.ring(robot.targetPosition("frame"), 0xff3a28, 3.2);
+        this.effects.sparks(robot.targetPosition("frame"), 0xff3a28, 40, 7);
+        this.effects.addShake(0.5);
+        break;
       case "emptied":
         this.showPlayerParts(fight);
         break;
@@ -381,6 +409,92 @@ export class Stage {
     }
   }
 
+  /** Shows a trick for as long as it goes on. */
+  private showTrick(seconds: number, fight: Fight, enemy: RobotModel): void {
+    const { trick } = fight;
+    this.trickWait -= seconds;
+    if (trick === null || this.trickWait > 0) {
+      return;
+    }
+    this.trickWait = 0.12;
+    const progress = 1 - trick.secondsLeft / trick.totalSeconds;
+    const generator = fight.enemy.parts.find((part) => modelOf(part).kind === "generator");
+    switch (trick.id) {
+      case "overload":
+      case "blast": {
+        const at = enemy.targetPosition(generator ?? "frame");
+        this.effects.flash(at, 0xff7a2a, 12 + progress * 70);
+        this.effects.sparks(at, 0xffa04a, 3 + Math.round(progress * 8), 3 + progress * 4);
+        break;
+      }
+      case "grab":
+        this.effects.ring(this.player.targetPosition(trick.target ?? "frame"), 0x7ab8ff, 0.8);
+        this.effects.beam(enemy.targetPosition("frame"), this.player.targetPosition(trick.target ?? "frame"), 0x7ab8ff, 0.012, 0.15);
+        break;
+      case "pour":
+        this.effects.fire(enemy.targetPosition("frame"), 0xff8a2a, 0.5 + progress * 0.7, 8);
+        this.effects.flash(enemy.targetPosition("frame"), 0xff6a1a, 30 + progress * 50);
+        break;
+      case "fallen":
+        if (trick.secondsLeft > 1.6) {
+          this.effects.puff(enemy.targetPosition("frame"), { size: 0.5, rise: 1.4 });
+        } else {
+          this.effects.sparks(enemy.targetPosition("frame"), 0xff3a28, 4, 3);
+        }
+        break;
+      default:
+        break;
+    }
+  }
+
+  /** The enemy takes a weapon out of the player's hands. */
+  private showTheft(part: Part, fight: Fight): void {
+    const { enemy, player } = this;
+    if (enemy === null) {
+      return;
+    }
+    const position = player.targetPosition(part);
+    const object = player.release(part);
+    this.effects.sparks(position, 0x7ab8ff, 26, 7);
+    this.effects.addShake(0.4);
+    const arrive = (): void => {
+      enemy.receive(part);
+      // Without the parts that were shot off, or they would come back.
+      enemy.setParts(
+        fight.enemy.parts.filter((p) => isWorking(p) || ["legs", "generator"].includes(modelOf(p).kind)),
+      );
+    };
+    if (object === null) {
+      arrive();
+      return;
+    }
+    this.effects.flyObject(object, () => enemy.targetPosition("frame"), 0.45, () => {
+      disposeTree(object);
+      this.showPlayerParts(fight);
+      arrive();
+    });
+  }
+
+  /** An overloaded generator flies back and explodes. */
+  private showThrow(enemy: RobotModel, part: Part): void {
+    this.player.startLunge(0.2);
+    const object = enemy.release(part);
+    const explode = (): void => {
+      const at = enemy.targetPosition("frame");
+      this.effects.explosion(at, 2.2);
+      this.effects.chunks(at, 10);
+      enemy.hitFlash("frame", 40);
+    };
+    if (object === null) {
+      explode();
+      return;
+    }
+    this.effects.flyObject(object, () => enemy.targetPosition("frame").setY(2), 0.4, () => {
+      disposeTree(object);
+      explode();
+    });
+  }
+
   private showPlayerParts(fight: Fight): void {
     const held = fight.player.weapons[0];
     this.player.setParts(
@@ -393,6 +507,7 @@ export class Stage {
   private showTear(from: RobotModel, to: RobotModel, part: Part, fight: Fight): void {
     const pull = 0.22;
     to.startLunge(pull);
+    to.receive(part);
     this.effects.after(pull, () => {
       const position = from.targetPosition(part);
       const object = from.release(part);
@@ -493,7 +608,13 @@ export class Stage {
     this.time += seconds;
     this.environment?.update(seconds);
     this.player.update(seconds, fight?.player ?? null);
-    this.enemy?.update(seconds, fight?.enemy ?? null);
+    if (this.enemy !== null) {
+      this.enemy.down = fight?.trick?.id === "playDead" || fight?.isDown === true;
+      this.enemy.update(seconds, fight?.enemy ?? null);
+      if (fight !== null && fight.winner === null && seconds > 0) {
+        this.showTrick(seconds, fight, this.enemy);
+      }
+    }
     this.effects.update(seconds);
     const open = fight !== null && fight.winner === null && isOpen(fight.enemy) && !this.calmMotion;
     this.focus += ((open ? 1 : 0) - this.focus) * (1 - Math.exp(-seconds * 9));

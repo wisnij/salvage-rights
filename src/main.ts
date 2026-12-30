@@ -485,6 +485,7 @@ class Game {
         pause: () => this.pause(),
       },
       this.stage,
+      findDifficulty(run.difficulty).hints,
     );
     this.battle = {
       option,
@@ -526,7 +527,7 @@ class Game {
       return;
     }
     const weapon = this.selectedWeapon(battle);
-    if (weapon === null || !isValidTarget(battle.fight.enemy, target)) {
+    if (weapon === null || battle.fight.isDown || !isValidTarget(battle.fight.enemy, target)) {
       return;
     }
     battle.fight.fire("player", weapon, target);
@@ -711,7 +712,7 @@ class Game {
       this.setTempo(event);
     }
     const threat = fight.threat();
-    if (threat !== null && threat.first <= (fight.player.perfectSeconds ?? rules.perfectSeconds)) {
+    if (threat !== null && threat.evadable && threat.first <= (fight.player.perfectSeconds ?? rules.perfectSeconds)) {
       if (battle.cued !== threat.key) {
         battle.cued = threat.key;
         this.sound.cue();
@@ -723,7 +724,14 @@ class Game {
       this.showWholeScene();
       return;
     }
-    if (fight.player.lastStand !== null) {
+    const { trick } = fight;
+    if (trick?.id === "overload") {
+      battle.heartbeat -= seconds;
+      if (battle.heartbeat <= 0) {
+        battle.heartbeat = 0.7;
+        this.sound.overload(1 - trick.secondsLeft / trick.totalSeconds);
+      }
+    } else if (fight.player.lastStand !== null) {
       battle.heartbeat -= seconds;
       if (battle.heartbeat <= 0) {
         battle.heartbeat = 0.8;
@@ -783,6 +791,15 @@ class Game {
       case "lastStand":
         tempo.slow(0.3, 0.6);
         break;
+      case "trick":
+        if (event.trick === "fallen") {
+          tempo.slow(0.35, 1.2);
+        }
+        break;
+      case "thrown":
+      case "choked":
+        tempo.slow(0.4, 0.4);
+        break;
       default:
         break;
     }
@@ -811,6 +828,28 @@ class Game {
       case "torn":
       case "finish":
         sound.tear();
+        break;
+      case "trick":
+        if (event.trick === "fallen") {
+          sound.explosion(1.6);
+        } else if (event.trick === "playDead") {
+          sound.shutdown();
+        } else if (event.trick !== "blast") {
+          sound.warn();
+        }
+        break;
+      case "thrown":
+      case "choked":
+        sound.explosion(1.3);
+        break;
+      case "stolen":
+        sound.tear();
+        break;
+      case "caught":
+        sound.perfect();
+        break;
+      case "rose":
+        sound.restart();
         break;
       case "rushed":
         sound.rush(this.battle?.fight.player.heat ?? 0);

@@ -202,6 +202,17 @@ export class Sound {
     this.hiss("bandpass", 700, 300, 0.6, 0.5);
   }
 
+  /** An enemy starts a trick. */
+  warn(): void {
+    this.tone("square", 420, 420, 0.12, 0.09);
+    this.tone("square", 560, 560, 0.16, 0.09, 0.15);
+  }
+
+  /** An overload counts down.  The pitch rises with the progress, from 0 to 1. */
+  overload(progress: number): void {
+    this.tone("sawtooth", 180 + progress * 500, 260 + progress * 700, 0.22, 0.1);
+  }
+
   heartbeat(): void {
     this.tone("sine", 70, 44, 0.16, 0.7);
     this.tone("sine", 62, 40, 0.18, 0.5, 0.2);

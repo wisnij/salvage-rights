@@ -51,8 +51,11 @@ function win(run: Run, change: (fight: Fight) => void = () => {}): void {
   const option = firstFight(run);
   const fight = new Fight(playerSpec(run), enemySpec(run, option), random);
   change(fight);
-  fight.enemy.si = 0;
-  fight.step(0.01);
+  // The last enemy gets up once.
+  for (let i = 0; i < 100 && fight.winner === null; i++) {
+    fight.enemy.si = 0;
+    fight.step(0.1);
+  }
   finishFight(run, option, fight, random);
 }
 

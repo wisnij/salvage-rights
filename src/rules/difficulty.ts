@@ -19,6 +19,8 @@ export interface Difficulty {
   perfectSeconds: number;
   /** After it was open, an enemy keeps its balance for this long. */
   steadySeconds: number;
+  /** Multiplies the time between the tricks of an enemy. */
+  trickPace: number;
   hints: boolean;
 }
 
@@ -33,6 +35,7 @@ export const difficulties: readonly Difficulty[] = [
     enemyDamage: 0.6,
     perfectSeconds: 0.7,
     steadySeconds: 4,
+    trickPace: 1.5,
     hints: true,
   },
   {
@@ -45,6 +48,7 @@ export const difficulties: readonly Difficulty[] = [
     enemyDamage: 1,
     perfectSeconds: 0.5,
     steadySeconds: 6,
+    trickPace: 1,
     hints: true,
   },
   {
@@ -57,6 +61,7 @@ export const difficulties: readonly Difficulty[] = [
     enemyDamage: 1.35,
     perfectSeconds: 0.4,
     steadySeconds: 8,
+    trickPace: 1,
     hints: false,
   },
 ];

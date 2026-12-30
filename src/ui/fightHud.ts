@@ -16,6 +16,7 @@ import {
   rules,
   rushHeat,
   shotHeat,
+  stolenSlot,
   type Fight,
   type Fighter,
   type FightEvent,
@@ -35,6 +36,7 @@ import {
   type PartKind,
 } from "../rules/parts.ts";
 import { findBoard } from "../rules/boards.ts";
+import { trickNotice } from "../rules/tricks.ts";
 import type { Point } from "../scene/stage.ts";
 import { Bar, h, setText, svg } from "./dom.ts";
 
@@ -209,7 +211,16 @@ class TargetButton {
     const taken = part !== null && !enemy.parts.includes(part);
     const working = part === null || (isWorking(part) && !taken);
     const tearable = fight.canTear(part ?? "frame");
-    this.root.disabled = !working || !(armed || tearable);
+    const overloaded =
+      fight.trick?.id === "overload" && part !== null && modelOf(part).kind === "generator" && working;
+    this.root.disabled = !working || fight.isDown || !(armed || tearable);
+    this.root.classList.toggle("overloaded", overloaded);
+    this.root.classList.toggle("locked", working && weapon?.aim?.locked === true);
+    this.root.classList.toggle("stolen", working && part !== null && part === fight.stolen);
+    if (part !== null) {
+      setText(this.offer, overloaded ? "Throw it" : tearLabels[modelOf(part).kind]);
+      setText(this.name, taken ? "Taken" : modelOf(part).shortName);
+    }
     this.root.classList.toggle("tearable", tearable);
     this.durability.set(part === null ? enemy.si / enemy.maxSi : partCondition(part));
     if (part === null) {
@@ -217,9 +228,6 @@ class TargetButton {
       return;
     }
     this.root.classList.toggle("loose", fight.isLoose(part));
-    if (taken) {
-      setText(this.name, "Taken");
-    }
     this.root.classList.toggle("lost", !working);
     this.root.classList.toggle("offline", working && !isOnline(enemy, part));
     this.root.classList.toggle("aiming", working && weapon !== undefined && weapon.aim !== null);
@@ -236,7 +244,8 @@ class TargetButton {
 function placeTargets(targets: TargetButton[]): void {
   for (const { part, root } of targets) {
     const kind = part === null ? "frame" : modelOf(part).kind;
-    root.dataset.place = kind === "weapon" ? `weapon${(part?.slot ?? 0) + 1}` : kind;
+    const slot = part?.slot ?? 0;
+    root.dataset.place = kind !== "weapon" ? kind : slot === stolenSlot ? "module" : `weapon${slot + 1}`;
   }
 }
 
@@ -295,10 +304,10 @@ class WeaponButton {
       status = zoneWarnings[zone] || shotsText(weapon) || "Ready";
     } else if (rushable) {
       status = zoneWarnings[zone] || "Rush";
-    } else if (weapon.charge >= 1) {
-      status = shotsText(weapon) || "Ready";
     } else if (chargeRate(fighter) === 0) {
       status = "On hold";
+    } else if (weapon.charge >= 1) {
+      status = shotsText(weapon) || "Ready";
     }
     setText(this.status, status);
   }
@@ -327,6 +336,7 @@ export class FightHud {
   private readonly fight: Fight;
   private readonly actions: HudActions;
   private readonly view: View;
+  private readonly hints: boolean;
   private readonly enemyGauges = new Gauges(straight, "enemy");
   private readonly playerGauges = new Gauges(curved, "player");
   private readonly armor = h("span", { class: "armor" });
@@ -334,6 +344,8 @@ export class FightHud {
   /** Closes on the place that will be hit, and touches the fixed ring when an evade is perfect. */
   private readonly ring = svg("circle", { class: "threat-ring" });
   private readonly ringMark = svg("circle", { class: "threat-mark" });
+  /** Shown in place of the rings if evading does not help. */
+  private readonly lock = svg("rect", { class: "threat-lock" });
   private readonly notice = h("div", { class: "notice" });
   private readonly noticeText = h("span");
   private readonly noticeBar = new Bar("aim");
@@ -352,8 +364,10 @@ export class FightHud {
   private openTotal = 0;
   private lastFloat = { text: "", time: 0 };
 
-  constructor(fight: Fight, actions: HudActions, view: View) {
+  /** With `hints`, it says how to answer a trick. */
+  constructor(fight: Fight, actions: HudActions, view: View, hints: boolean) {
     this.fight = fight;
+    this.hints = hints;
     this.actions = actions;
     this.view = view;
     this.notice.append(this.noticeText, this.noticeBar.root);
@@ -363,7 +377,7 @@ export class FightHud {
     this.root = h(
       "div",
       { class: "visor fight-hud" },
-      svg("svg", { class: "lines", "aria-hidden": "true" }, this.aimLine, this.ringMark, this.ring),
+      svg("svg", { class: "lines", "aria-hidden": "true" }, this.aimLine, this.ringMark, this.ring, this.lock),
       h(
         "div",
         { class: "visor-top" },
@@ -394,13 +408,18 @@ export class FightHud {
 
   /** Creates the buttons, at the start and after a part of the enemy was swapped. */
   private rebuild(): void {
-    const { enemy } = this.fight;
-    this.targets = [null, ...enemy.parts].map(
-      (part) => new TargetButton(part, enemy, () => this.actions.shoot(part ?? "frame")),
-    );
+    this.targets = [null, ...this.fight.enemy.parts].map((part) => this.createTarget(part));
+    this.arrangeTargets();
+    this.rebuildOwn();
+  }
+
+  private createTarget(part: Part | null): TargetButton {
+    return new TargetButton(part, this.fight.enemy, () => this.actions.shoot(part ?? "frame"));
+  }
+
+  private arrangeTargets(): void {
     placeTargets(this.targets);
     this.targetGrid.replaceChildren(...this.targets.map((t) => t.root));
-    this.rebuildOwn();
   }
 
   /** Creates the buttons for the player's own components again. */
@@ -452,15 +471,21 @@ export class FightHud {
     const open = winner === null && enemy.openLeft > 0;
     this.openTotal = open ? Math.max(this.openTotal, enemy.openLeft) : 0;
     const failing = winner === null ? player.lastStand : null;
+    const trick = winner === null ? trickNotice(this.fight, this.hints) : null;
+    const timer = this.fight.trick ?? aim;
     this.notice.classList.toggle(
       "visible",
-      winner === null && (aim !== null || open || failing !== null || this.storm > 0),
+      winner === null && (aim !== null || trick !== null || open || failing !== null || this.storm > 0),
     );
     this.notice.classList.toggle("open", open && failing === null);
-    this.notice.classList.toggle("storm", aim === null && !open && failing === null);
+    this.notice.classList.toggle("trick", trick !== null && failing === null);
+    this.notice.classList.toggle("storm", trick === null && aim === null && !open && failing === null);
     if (failing !== null) {
       setText(this.noticeText, "Your frame is failing.  Finish it now");
       this.noticeBar.set(failing / rules.lastStandSeconds);
+    } else if (trick !== null) {
+      setText(this.noticeText, trick);
+      this.noticeBar.set(timer === null ? 0 : 1 - timer.secondsLeft / timer.totalSeconds);
     } else if (next !== undefined && aim !== null) {
       const at = aim.target === "frame" ? "frame" : modelOf(aim.target).shortName.toLowerCase();
       setText(this.noticeText, `${next.model.shortName} is aiming at your ${at}`);
@@ -489,13 +514,14 @@ export class FightHud {
     const legs = legsOf(player);
     const threat = winner === null ? this.fight.threat() : null;
     const perfectAt = player.perfectSeconds ?? rules.perfectSeconds;
-    const ready = winner === null && canEvade(player);
+    const locked = threat !== null && !threat.evadable;
+    const ready = winner === null && canEvade(player) && !locked;
     const perfect = threat !== null && threat.first <= perfectAt;
     this.showRing(threat, perfectAt);
     this.evade.root.classList.toggle("perfect", ready && perfect);
     this.evade.update(
-      legs === undefined ? "No legs" : ready && perfect ? "Now" : "Evade",
-      winner === null && canEvade(player),
+      legs === undefined ? "No legs" : locked ? "No use" : ready && perfect ? "Now" : "Evade",
+      ready,
       legs === undefined ? 0 : 1 - player.evadeCooldown / legs.evadeCooldown,
       threat !== null && threat.last <= (legs?.evadeSeconds ?? 0),
     );
@@ -515,7 +541,17 @@ export class FightHud {
 
   private showRing(threat: Threat | null, perfectAt: number): void {
     // Once the player is evading it, there is nothing left to do.
-    const visible = threat !== null && this.fight.player.evadeLeft < threat.last;
+    const visible =
+      threat !== null && threat.evadable && this.fight.player.evadeLeft < threat.last;
+    this.lock.style.visibility = threat !== null && !threat.evadable ? "visible" : "hidden";
+    if (threat !== null && !threat.evadable) {
+      const at = this.view.screenPosition("player", threat.target);
+      const half = 16 + 30 * Math.min(1.2, Math.max(0, threat.first));
+      this.lock.setAttribute("x", (at.x - half).toFixed(1));
+      this.lock.setAttribute("y", (at.y - half).toFixed(1));
+      this.lock.setAttribute("width", (half * 2).toFixed(1));
+      this.lock.setAttribute("height", (half * 2).toFixed(1));
+    }
     for (const circle of [this.ring, this.ringMark]) {
       circle.style.visibility = visible ? "visible" : "hidden";
     }
@@ -628,6 +664,26 @@ export class FightHud {
         );
         break;
       }
+      case "stolen":
+        // Its button takes the place of a module, which this enemy does not have.
+        this.targets = this.targets.filter((target) => target.part !== event.part);
+        this.targets.push(this.createTarget(event.part));
+        this.arrangeTargets();
+        this.rebuildOwn();
+        this.float(locate("player", "frame"), `${modelOf(event.part).shortName} stolen!`, "bad");
+        break;
+      case "thrown":
+        this.float(locate(event.side, "frame"), `${Math.round(event.damage)}!`, "critical");
+        break;
+      case "choked":
+        this.float(locate(event.side, "frame"), "It choked!", "good");
+        break;
+      case "caught":
+        this.float(locate(event.side, "frame"), "Caught it!", "good");
+        break;
+      case "rose":
+        this.float(locate(event.side, "frame"), "It got up!", "bad");
+        break;
       case "emptied":
         this.rebuildOwn();
         break;
