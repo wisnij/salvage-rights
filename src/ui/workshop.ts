@@ -3,6 +3,7 @@
 import { boardScrap, findBoard, partnerOf, type BoardId } from "../rules/boards.ts";
 import {
   failingAt,
+  isFresh,
   kindNames,
   modelOf,
   partCondition,
@@ -278,6 +279,7 @@ export class Workshop {
         },
         h("span", { class: `swatch ${part.origin}` }),
         h("span", { class: "part-name" }, model.name),
+        isFresh(part) && h("span", { class: "tag fresh" }, "★ Fresh"),
         tag,
         h("span", { class: "part-kind" }, kindNames[model.kind]),
         bar.root,
@@ -322,6 +324,14 @@ export class Workshop {
       "div",
       { class: "details" },
       h("p", {}, model.blurb),
+      isFresh(part) &&
+        h(
+          "p",
+          { class: "partner" },
+          part.fresh === 1
+            ? "Fresh: it does 50% more damage in its next fight."
+            : `Fresh: it does 50% more damage in its next ${part.fresh} fights.`,
+        ),
       h("div", { class: "chips" }, ...[`Durability ${part.durability} of ${model.durability}`, ...facts(model)].map((fact) => h("span", { class: "chip" }, fact))),
       h("div", { class: "buttons" }, ...buttons),
     );

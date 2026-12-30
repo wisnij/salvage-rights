@@ -22,7 +22,7 @@ import {
   type Target,
   type Weapon,
 } from "../src/rules/fight.ts";
-import { isWorking, modelOf, partCondition, type Part } from "../src/rules/parts.ts";
+import { isFresh, isWorking, modelOf, partCondition, type Part } from "../src/rules/parts.ts";
 import { EnemyPilot } from "../src/rules/pilot.ts";
 import {
   breakDown,
@@ -73,20 +73,23 @@ interface Skill {
   rushes: number;
   /** Chance to know the answer to a trick. */
   answers: number;
+  /** Chance to choose another target, if the enemy guards this one. */
+  varies: number;
   /** A player who only ever does one thing.  These should lose more than an average one. */
-  only?: "frame" | "weapons" | "rush" | "interrupt" | "evade";
+  only?: "favorites" | "frame" | "weapons" | "rush" | "interrupt" | "evade";
 }
 
 const skills: Skill[] = [
-  { name: "novice", reaction: 1.3, evades: 0.15, vents: false, heatLimit: 95, aimsAtWeapons: 0.2, interrupts: false, perfect: 0.05, tears: 0.4, rushes: 0.1, answers: 0.15 },
-  { name: "average", reaction: 0.9, evades: 0.45, vents: true, heatLimit: 85, aimsAtWeapons: 0.45, interrupts: false, perfect: 0.35, tears: 0.8, rushes: 0.4, answers: 0.5 },
-  { name: "expert", reaction: 0.55, evades: 0.8, vents: true, heatLimit: 80, aimsAtWeapons: 0.6, interrupts: true, perfect: 0.75, tears: 1, rushes: 0.7, answers: 0.85 },
+  { name: "novice", reaction: 1.3, evades: 0.15, vents: false, heatLimit: 95, aimsAtWeapons: 0.2, interrupts: false, perfect: 0.05, tears: 0.4, rushes: 0.1, answers: 0.15, varies: 0.3 },
+  { name: "average", reaction: 0.9, evades: 0.45, vents: true, heatLimit: 85, aimsAtWeapons: 0.45, interrupts: false, perfect: 0.35, tears: 0.8, rushes: 0.4, answers: 0.5, varies: 0.7 },
+  { name: "expert", reaction: 0.55, evades: 0.8, vents: true, heatLimit: 80, aimsAtWeapons: 0.6, interrupts: true, perfect: 0.75, tears: 1, rushes: 0.7, answers: 0.85, varies: 1 },
   // Only used if they are named.
-  { name: "frame", reaction: 0.9, evades: 0.45, vents: true, heatLimit: 85, aimsAtWeapons: 0.45, interrupts: false, perfect: 0.35, tears: 0.8, rushes: 0.4, answers: 0.5, only: "frame" },
-  { name: "weapons", reaction: 0.9, evades: 0.45, vents: true, heatLimit: 85, aimsAtWeapons: 0.45, interrupts: false, perfect: 0.35, tears: 0.8, rushes: 0.4, answers: 0.5, only: "weapons" },
-  { name: "rush", reaction: 0.9, evades: 0.45, vents: true, heatLimit: 85, aimsAtWeapons: 0.45, interrupts: false, perfect: 0.35, tears: 0.8, rushes: 0.4, answers: 0.5, only: "rush" },
-  { name: "interrupt", reaction: 0.9, evades: 0.45, vents: true, heatLimit: 85, aimsAtWeapons: 0.45, interrupts: false, perfect: 0.35, tears: 0.8, rushes: 0.4, answers: 0.5, only: "interrupt" },
-  { name: "evade", reaction: 0.9, evades: 0.45, vents: true, heatLimit: 85, aimsAtWeapons: 0.45, interrupts: false, perfect: 0.35, tears: 0.8, rushes: 0.4, answers: 0.5, only: "evade" },
+  { name: "favorites", reaction: 0.9, evades: 0.45, vents: true, heatLimit: 85, aimsAtWeapons: 0.45, interrupts: false, perfect: 0.35, tears: 0.8, rushes: 0.4, answers: 0.5, varies: 0.7, only: "favorites" },
+  { name: "frame", reaction: 0.9, evades: 0.45, vents: true, heatLimit: 85, aimsAtWeapons: 0.45, interrupts: false, perfect: 0.35, tears: 0.8, rushes: 0.4, answers: 0.5, varies: 0.7, only: "frame" },
+  { name: "weapons", reaction: 0.9, evades: 0.45, vents: true, heatLimit: 85, aimsAtWeapons: 0.45, interrupts: false, perfect: 0.35, tears: 0.8, rushes: 0.4, answers: 0.5, varies: 0.7, only: "weapons" },
+  { name: "rush", reaction: 0.9, evades: 0.45, vents: true, heatLimit: 85, aimsAtWeapons: 0.45, interrupts: false, perfect: 0.35, tears: 0.8, rushes: 0.4, answers: 0.5, varies: 0.7, only: "rush" },
+  { name: "interrupt", reaction: 0.9, evades: 0.45, vents: true, heatLimit: 85, aimsAtWeapons: 0.45, interrupts: false, perfect: 0.35, tears: 0.8, rushes: 0.4, answers: 0.5, varies: 0.7, only: "interrupt" },
+  { name: "evade", reaction: 0.9, evades: 0.45, vents: true, heatLimit: 85, aimsAtWeapons: 0.45, interrupts: false, perfect: 0.35, tears: 0.8, rushes: 0.4, answers: 0.5, varies: 0.7, only: "evade" },
 ];
 
 function seeded(seed: number): Random {
@@ -220,6 +223,10 @@ function playFight(run: Run, option: FightOption, skill: Skill, random: Random):
     ) {
       target = working[0]?.part ?? "frame";
     }
+    if (fight.isGuarded(target) && !isOffBalance(enemy) && random() < skill.varies) {
+      const others = working.map((w) => w.part!).filter((part) => part !== target);
+      target = target !== "frame" ? "frame" : canAim ? (others[0] ?? enemy.parts.find(isWorking) ?? target) : target;
+    }
     if (skill.only === "frame") {
       target = "frame";
     } else if (skill.only === "weapons" && canAim) {
@@ -245,12 +252,19 @@ function playFight(run: Run, option: FightOption, skill: Skill, random: Random):
 
 function worth(part: Part): number {
   const model = modelOf(part);
-  return isWorking(part)
-    ? model.scrap * (0.5 + (0.5 * part.durability) / model.durability)
-    : 0;
+  if (!isWorking(part)) {
+    return 0;
+  }
+  if (model.kind === "weapon") {
+    // How much it does in a fight matters more than what it sells for.
+    const damage = (model.frameDamage + 0.4 * model.partDamage) * model.shots;
+    const perSecond = damage / (model.chargeSeconds + 0.12 * model.heat);
+    return 10 * perSecond * (0.7 + 0.3 * partCondition(part)) * (isFresh(part) ? 1.4 : 1);
+  }
+  return model.scrap * (0.5 + 0.5 * partCondition(part));
 }
 
-function useWorkshop(run: Run, random: () => number): void {
+function useWorkshop(run: Run, skill: Skill, random: () => number): void {
   for (const id of [...run.newBoards]) {
     const full = run.boards.length >= boardSlots(run);
     const old = run.boards[Math.floor(random() * run.boards.length)] ?? null;
@@ -263,6 +277,8 @@ function useWorkshop(run: Run, random: () => number): void {
       const weakest = current[0];
       if (current.length < slotsFor(run, kind)) {
         equip(run, part, null);
+      } else if (skill.only === "favorites" && kind === "weapon") {
+        continue; // It keeps its weapons for as long as they work.
       } else if (weakest !== undefined && worth(part) > worth(weakest)) {
         equip(run, part, weakest);
       }
@@ -342,7 +358,7 @@ function simulate(
         }
       }
       if (run.phase === "workshop") {
-        useWorkshop(run, random);
+        useWorkshop(run, skill, random);
         leaveWorkshop(run);
       }
     }

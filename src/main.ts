@@ -11,6 +11,7 @@ import {
   canRush,
   canSteam,
   Fight,
+  type Fighter,
   isOffBalance,
   isValidTarget,
   rules,
@@ -106,11 +107,25 @@ const tips = {
       "If you wait until the button turns white, the enemy also loses its balance.  For a moment it cannot act, and hits on its frame do more damage.",
     ],
   },
-  tear: {
+  loose: {
     heading: "That part is loose",
+    text: [
+      "The dashed outline means that this part is loose.  Knock the enemy off balance, and you can tear it off.",
+    ],
+  },
+  tear: {
+    heading: "You can tear that part off",
     text: [
       "The enemy is off balance.  Tap the white button to tear the part off.",
       "You can use it straight away, and you keep it if you win.  Your fist also tears off a part when it breaks it.",
+      "A weapon that you just took is fresh, which a star shows.  It does 50% more damage for two fights.",
+    ],
+  },
+  guard: {
+    heading: "The enemy is guarding",
+    text: [
+      "You hit the same spot twice in a row, so the enemy guards it.  A shield shows where.  Shots there do half damage until you hit somewhere else.",
+      "An enemy that is off balance cannot guard.",
     ],
   },
   rush: {
@@ -143,6 +158,10 @@ function boardList(ids: BoardId[]): Node[] {
       board.effect,
     ),
   );
+}
+
+function targets(enemy: Fighter): Target[] {
+  return ["frame", ...enemy.parts.filter(isWorking)];
 }
 
 class Game {
@@ -780,16 +799,20 @@ class Game {
       this.showTip("fire");
     }
     const threat = fight.threat();
-    if (threat !== null && fight.isSafeToEvade(threat) && canEvade(player)) {
-      this.showTip("perfect");
-    } else if (isOffBalance(enemy) && enemy.parts.some((part) => fight.canTear(part))) {
-      this.showTip("tear");
-    } else if (canSteam(player) && player.heat > rules.overheatAt) {
-      this.showTip("steam");
-    } else if (player.heat > 42) {
-      this.showTip("heat");
-    } else if (battle.idle > 1.2 && this.currentRun().stats.fightsWon > 0) {
-      this.showTip("rush");
+    const isOff = isOffBalance(enemy);
+    // The first one that applies and is new.  Some apply for the rest of the fight.
+    const applies: [keyof typeof tips, boolean][] = [
+      ["perfect", threat !== null && fight.isSafeToEvade(threat) && canEvade(player)],
+      ["tear", isOff && enemy.parts.some((part) => fight.canTear(part))],
+      ["loose", !isOff && enemy.parts.some((part) => fight.isLoose(part))],
+      ["guard", !isOff && targets(enemy).some((target) => fight.isGuarded(target))],
+      ["steam", canSteam(player) && player.heat > rules.overheatAt],
+      ["heat", player.heat > 42],
+      ["rush", battle.idle > 1.2 && this.currentRun().stats.fightsWon > 0],
+    ];
+    const next = applies.find(([id, isNow]) => isNow && !this.seenTips.has(id));
+    if (next !== undefined) {
+      this.showTip(next[0]);
     }
   }
 

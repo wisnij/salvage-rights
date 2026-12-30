@@ -26,6 +26,7 @@ import {
   type Weapon,
 } from "../rules/fight.ts";
 import {
+  isFresh,
   failingAt,
   isFailing,
   isWorking,
@@ -180,6 +181,7 @@ class TargetButton {
   private readonly weapon: Weapon | undefined;
   private readonly name: HTMLElement;
   private readonly offer: HTMLElement;
+  private readonly guard = h("span", { class: "guard", label: "Guarded" });
 
   constructor(part: Part | null, enemy: Fighter, onClick: () => void) {
     this.part = part;
@@ -196,6 +198,7 @@ class TargetButton {
       this.charge.root,
       this.name,
       this.durability.root,
+      this.guard,
       this.offer,
     );
     if (part !== null) {
@@ -222,6 +225,8 @@ class TargetButton {
       setText(this.name, taken ? "Taken" : modelOf(part).shortName);
     }
     this.root.classList.toggle("tearable", tearable);
+    const guarded = working && !tearable && !isOffBalance(enemy) && fight.isGuarded(part ?? "frame");
+    this.root.classList.toggle("guarded", guarded);
     this.durability.set(part === null ? enemy.si / enemy.maxSi : partCondition(part));
     if (part === null) {
       this.root.classList.toggle("exposed", isOffBalance(enemy) && fight.winner === null);
@@ -270,7 +275,12 @@ class WeaponButton {
       "button",
       { class: "plate", onclick: onClick },
       this.charge.root,
-      h("span", { class: "name" }, weapon.model.shortName),
+      h(
+        "span",
+        { class: "name" },
+        weapon.model.shortName,
+        weapon.part !== null && isFresh(weapon.part) && h("span", { class: "fresh", label: "Fresh" }, "★"),
+      ),
       this.status,
       this.durability.root,
     );
@@ -613,8 +623,9 @@ export class FightHud {
           this.float(at, `${Math.round(event.shieldDamage)}`, "shielded");
         }
         if (damage > 0) {
-          const kind = event.critical ? "critical" : event.blocked ? "blocked" : side;
-          const note = event.critical ? "!" : event.blocked ? " armor" : "";
+          const kind = event.critical ? "critical" : event.guarded || event.blocked ? "blocked" : side;
+          const single = event.weapon.shots === 1;
+          const note = event.critical ? "!" : event.guarded && single ? " guarded" : event.blocked ? " armor" : "";
           this.float(at, `${Math.max(1, Math.round(damage))}${note}`, kind);
         }
         if (side === "player" && damage > 8) {

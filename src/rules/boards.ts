@@ -34,7 +34,7 @@ const normalBoards = [
     id: "hotBarrels",
     name: "Hot Barrels",
     family: "heat",
-    effect: "Past the first mark on your heat bar, your shots do half again as much damage.",
+    effect: "Past the first mark on your heat bar, your shots do 50% more damage.",
   },
   {
     id: "redline",

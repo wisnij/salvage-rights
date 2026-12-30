@@ -595,6 +595,22 @@ export interface Part {
    * equipped.  Weapon slots 0 and 1 are the hands, and the rest are shoulders.
    */
   slot: number | null;
+  /** For a weapon that the player just took: how many fights it still does more damage. */
+  fresh?: number;
+}
+
+/** How many fights a weapon stays fresh, and how much more damage it does in them. */
+export const freshFights = 2;
+export const freshDamage = 1.5;
+
+export function isFresh(part: Part): boolean {
+  return (part.fresh ?? 0) > 0;
+}
+
+export function makeFresh(part: Part): void {
+  if (modelOf(part).kind === "weapon") {
+    part.fresh = freshFights;
+  }
 }
 
 export type Origin = "survey" | "scrap" | "foundry" | "storm" | "port";

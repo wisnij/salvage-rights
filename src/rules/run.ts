@@ -7,6 +7,8 @@ import { enemyDesigns, findEnemy, type EnemyDesign, type Habits } from "./enemie
 import type { Fight, FighterSpec, Random } from "./fight.ts";
 import { boardScrap, chooseBoards, findBoard, type BoardId } from "./boards.ts";
 import {
+  isFresh,
+  makeFresh,
   assignSlots,
   bySlot,
   createPart,
@@ -592,6 +594,8 @@ export function enemySpec(run: Run, option: FightOption): FighterSpec {
     maxSi: option.si,
     armor: design.id === copyId ? run.levels.plating : design.armor,
     getsUp: design.id === copyId,
+    // The first fight has enough to learn without it.
+    guards: !(run.area === 0 && run.stop === 0),
     parts: option.parts,
     spares: option.spares,
     thermalTaken: design.thermalTaken,
@@ -666,7 +670,14 @@ export function finishFight(
   run.stats.fightsWon += 1;
   gainScrap(run, reward(run, design));
   run.salvage = [...fight.haul, ...fight.enemy.parts, ...fight.enemy.spares].filter(isWorking);
+  for (const part of run.parts.filter(isFresh)) {
+    part.fresh = (part.fresh ?? 0) - 1;
+  }
   for (const part of run.salvage) {
+    // The player's own weapon can be here, if it was stolen and did not fit any more.
+    if (part.fresh === undefined) {
+      makeFresh(part);
+    }
     part.slot = null;
     part.durability = Math.max(1, Math.round(part.durability));
   }

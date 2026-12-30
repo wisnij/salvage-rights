@@ -1430,6 +1430,39 @@ dd {
   background: #fff;
 }
 
+.target .guard {
+  position: absolute;
+  top: 13px;
+  right: 7px;
+  display: none;
+  width: 13px;
+  height: 15px;
+  background: #7ad8ff;
+  clip-path: polygon(50% 0, 100% 16%, 100% 52%, 50% 100%, 0 52%, 0 16%);
+}
+
+.target.guarded .guard {
+  display: block;
+}
+
+/* Its corner is cut off. */
+.target[data-place="weapon3"] .guard {
+  right: 17px;
+}
+
+.fresh {
+  color: var(--action);
+}
+
+.plate .fresh {
+  margin-left: 4px;
+  font-size: 12px;
+}
+
+.plate.selected .fresh {
+  color: inherit;
+}
+
 .target .offer {
   display: none;
   font-size: 12px;

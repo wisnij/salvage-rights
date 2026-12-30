@@ -3,6 +3,9 @@
 import type { BoardId } from "./boards.ts";
 import { blast, grabbing, shove, slag, trickRules, type ActiveTrick } from "./tricks.ts";
 import {
+  freshDamage,
+  isFresh,
+  makeFresh,
   bySlot,
   fitsPower,
   freeSlot,
@@ -99,6 +102,10 @@ export const rules = {
   /** An evade is called safe if it ends at least this long after the attack. */
   evadeMargin: 0.05,
 
+  /** The enemy guards a spot after this many attacks in a row have hit it. */
+  guardAfter: 2,
+  guardedDamage: 0.5,
+
   /** An enemy without any weapon puts all its power into its fist. */
   enemyPunchFactor: 0.6,
   disarmedPunchFactor: 1.2,
@@ -148,6 +155,8 @@ export interface FighterSpec {
   boards?: BoardId[];
   /** How many weapons it can carry.  The default is 2. */
   weaponSlots?: number;
+  /** True if it guards a spot that is hit again and again. */
+  guards?: boolean;
   /** How many modules it can carry.  The default is 1. */
   moduleSlots?: number;
   /** An evade this long before the hit is perfect. */
@@ -284,6 +293,8 @@ export type FightEvent =
       critical: boolean;
       /** Armor stopped at least half of the damage. */
       blocked: boolean;
+      /** The enemy guarded this spot. */
+      guarded: boolean;
     }
   | {
       type: "missed";
@@ -554,6 +565,11 @@ export class Fight {
   private hasRisen = false;
   /** SI that the player's Tender drone has repaired. */
   private siRepaired = 0;
+  private readonly guards: boolean;
+  /** The spot that the player hit last, and how many attacks in a row hit it. */
+  private lastHit: { target: Target; attacks: number } | null = null;
+  /** The present attack, which can have several shots, and whether it hits a guard. */
+  private lastAttack = { volley: -1, guarded: false };
   private readonly random: Random;
   /** The uids of components that came loose while the enemy was off balance. */
   private readonly loosened = new Set<number>();
@@ -573,6 +589,7 @@ export class Fight {
     this.enemy = createFighter(enemy);
     this.random = random;
     this.conditions = conditions;
+    this.guards = enemy.guards === true;
     this.lightningIn = conditions.lightningEvery;
   }
 
@@ -633,6 +650,29 @@ export class Fight {
     );
   }
 
+  /** True if the enemy guards this spot, so that hits there do less damage. */
+  isGuarded(target: Target): boolean {
+    return (
+      this.lastHit !== null &&
+      this.lastHit.target === target &&
+      this.lastHit.attacks >= rules.guardAfter
+    );
+  }
+
+  /** Remembers what the player hits.  Returns true if the enemy guards against this shot. */
+  private meetsGuard(volley: number, target: Target): boolean {
+    if (!this.guards) {
+      return false;
+    }
+    if (volley !== this.lastAttack.volley) {
+      this.lastAttack = { volley, guarded: this.isGuarded(target) };
+      const attacks = this.lastHit?.target === target ? this.lastHit.attacks + 1 : 1;
+      this.lastHit = { target, attacks };
+    }
+    // Off balance, it cannot guard, but it still remembers where it was hit.
+    return this.lastAttack.guarded && !isOffBalance(this.enemy);
+  }
+
   /** True if an evade that starts now lasts until the whole attack is over. */
   isSafeToEvade(threat: Threat): boolean {
     const lasts = legsOf(this.player)?.evadeSeconds ?? 0;
@@ -682,6 +722,7 @@ export class Fight {
     const { locked, flurry } = weapon.aim ?? {};
     const factor =
       (hasBoard(fighter, "hotBarrels") && fighter.heat > rules.hotAt ? rules.hotBarrelsDamage : 1) *
+      (side === "player" && weapon.part !== null && isFresh(weapon.part) ? freshDamage : 1) *
       (locked === true ? trickRules.lockedDamage : 1) *
       (flurry !== undefined ? trickRules.flurryDamage : 1);
     if (side === "player") {
@@ -982,6 +1023,8 @@ export class Fight {
     const own = part === this.stolen;
     if (own) {
       this.stolen = null;
+    } else {
+      makeFresh(part);
     }
 
     let fate: TornFate = "kept";
@@ -1445,6 +1488,7 @@ export class Fight {
       return;
     }
 
+    const aimedAt = target;
     const strayed =
       target !== "frame" &&
       weapon.precise !== true &&
@@ -1470,6 +1514,10 @@ export class Fight {
     if (side === "enemy" && weapon.id === punch.id) {
       const armed = this.enemy.parts.some((p) => isWorking(p) && modelOf(p).kind === "weapon");
       factor *= armed ? rules.enemyPunchFactor : rules.disarmedPunchFactor;
+    }
+    const guarded = side === "player" && this.meetsGuard(shot.volley, aimedAt);
+    if (guarded) {
+      factor *= rules.guardedDamage;
     }
     const base =
       (target === "frame" ? weapon.frameDamage : weapon.partDamage) +
@@ -1499,6 +1547,7 @@ export class Fight {
       strayed,
       critical,
       blocked: damage <= full / 2,
+      guarded,
     });
     if (through > 0) {
       this.applyEffects(defenderSide, weapon, target, through);

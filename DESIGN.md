@@ -102,6 +102,13 @@ as new.
 An enemy that is off balance and nearly defeated can be finished off with one tap on its
 frame.
 
+### Guarding
+
+When two attacks in a row hit the same spot, the enemy **guards** it: further hits there do
+half damage until the player hits another spot.  This applies to the frame and to each
+component, and a shield shows it.  An enemy that is off balance cannot guard.  So no single
+target is always the best one.  The first fight of a run does not have this rule.
+
 ### Rush
 
 A weapon that is at least half charged can be made ready at once.  This costs heat, and
@@ -191,7 +198,11 @@ that level should win this share of runs, give or take 5 points:
 | Normal | Average | 75% |
 | Hard | Expert | 50% |
 
-`npm run targets` checks this.  Run it after each change to the balance.
+Varied play should also be the best play.  An average player who always follows one plan,
+such as keeping the same weapons or only shooting at weapons, should not win more often on
+Normal than one who varies.
+
+`npm run targets` checks all of this.  Run it after each change to the balance.
 Other combinations of player and difficulty are useful to compare, but have no targets.
 
 **Timing limits:** the simulated players do not need time to react, so they do not show
@@ -205,6 +216,9 @@ when the game becomes too fast for a person.  These limits apply to every diffic
 - **Salvage:** enemy components that survive the fight can be taken, and keep the
   damage they took.  The player can take as many as they can equip or carry as
   spares.  The rest become scrap.
+- **Fresh weapons:** a weapon that the player just took does 50% more damage in its first
+  two fights.  So changing weapons is worth trying, but keeping a favorite still
+  works.
 - **Scrap is the only resource.**  It pays for repairs and for frame upgrades, so
   the two compete.
 - **Repairs:** SI can be repaired any number of times.  A damaged component can
