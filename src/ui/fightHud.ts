@@ -492,7 +492,7 @@ export class FightHud {
       setText(this.noticeText, `${next.model.shortName} is aiming at your ${at}`);
       this.noticeBar.set(1 - aim.secondsLeft / aim.totalSeconds);
     } else if (open) {
-      setText(this.noticeText, "It is open");
+      setText(this.noticeText, "It is off balance");
       this.noticeBar.set(enemy.openLeft / this.openTotal);
     } else if (this.storm > 0) {
       const target = player.heat >= enemy.heat ? "you" : enemy.name;
@@ -665,7 +665,7 @@ export class FightHud {
         this.float(locate(event.side, "frame"), "Perfect!", "critical");
         break;
       case "opened":
-        this.float(locate(event.side, "frame"), event.cause === "fall" ? "It fell!" : "Open!", "good");
+        this.float(locate(event.side, "frame"), event.cause === "fall" ? "It fell!" : "Off balance!", "good");
         break;
       case "torn": {
         const name = modelOf(event.part).shortName;

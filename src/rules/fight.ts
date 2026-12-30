@@ -209,7 +209,7 @@ export interface Fighter extends FighterSpec {
   evadeJudged: boolean;
   /** True if the present evade was perfect. */
   evadePerfect: boolean;
-  /** While this is above 0, it has lost its balance and cannot act. */
+  /** While this is above 0, it is off balance and cannot act.  The code calls this open. */
   openLeft: number;
   /** While this is above 0, it cannot be put off balance so easily. */
   steadyLeft: number;

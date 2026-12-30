@@ -92,7 +92,7 @@ const bossBoards = [
     id: "magnet",
     name: "Magnet",
     family: "boss",
-    effect: "While the enemy is open, you can tear off any weapon, loose or not.",
+    effect: "While the enemy is off balance, you can tear off any weapon, loose or not.",
   },
   {
     id: "slagHeart",

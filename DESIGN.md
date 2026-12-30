@@ -31,7 +31,7 @@ Combat is semi-real-time.  Weapons charge on timers.  When one is ready, the
 player taps part of the enemy to fire it.
 
 A fight has a rhythm: the enemy attacks, a good answer puts it off balance, and the
-player uses the opening to do damage or to tear something off.
+player uses that moment to do damage or to tear something off.
 
 ### Structural integrity and components
 
@@ -47,7 +47,7 @@ when its SI reaches zero, apart from the last stand below.  Each component has i
 | Weapon | Attacks on a timer | That attack is gone | The same |
 | Generator | Sets the power cap | Weapons charge more slowly | All its weapons also lose their charge |
 | Radiator | Removes heat | Heat builds up faster, and venting is weak | It also heats up at once |
-| Legs | Allow dodging and evading | No dodging or evading | It also falls, which opens it |
+| Legs | Allow dodging and evading | No dodging or evading | It also falls, which puts it off balance |
 | Sensors | Improve accuracy against components | Many shots at components miss | It also aims more slowly |
 | Module | A special ability, such as a shield | The ability is gone | The same |
 
@@ -70,10 +70,10 @@ enemy is still dangerous.
   component that is nearly destroyed can save it for a later repair, but it can
   still be hit until the swap finishes.
 
-### Openings
+### Off balance
 
-An enemy that is **open** cannot act, and hits on its frame do half again as much
-damage.  The player is never opened.  These things open an enemy:
+An enemy that is **off balance** cannot act, and hits on its frame do half again as much
+damage.  This never happens to the player.  These things put an enemy off balance:
 
 - **A perfect evade**, in the last moment before the hit.  The button turns white.  It
   also gives back the heat of the evade and half of its cooldown.
@@ -82,14 +82,14 @@ damage.  The player is never opened.  These things open an enemy:
 - **Steam:** venting while very hot.
 - **The answer to its trick.**
 
-After a perfect evade or an interrupt has opened it, an enemy keeps its balance for a
-few seconds, so the player cannot hold it open all the time.  The other causes always
-work.
+After a perfect evade or an interrupt has put it off balance, these two do not work again
+for a few seconds, so the player cannot keep it there all the time.  The other causes
+always work.  The code calls this state `open`.
 
 ### Tearing off components
 
-- **From an open enemy**, one tap tears off a component that is loose.  It is loose at
-  half durability or less, or if it was hit during an opening.
+- **From an enemy that is off balance**, one tap tears off a component that is loose.  It
+  is loose at half durability or less, or if it was hit while the enemy was off balance.
 - **The fist and the saw** tear off a component instead of destroying it, at any time.
 
 A weapon goes into an empty slot, fully charged.  If there is none, the player holds it
@@ -99,12 +99,13 @@ module repairs some SI.  After a win, everything that was torn off is salvage.  
 price is that a torn component is usually worn, while one that was never hit is as good
 as new.
 
-An open enemy that is nearly defeated can be finished off with one tap on its frame.
+An enemy that is off balance and nearly defeated can be finished off with one tap on its
+frame.
 
 ### Rush
 
 A weapon that is at least half charged can be made ready at once.  This costs heat, and
-less if it is nearly charged.  It lets the player use a short opening, and makes heat a
+less if it is nearly charged.  It lets the player use a short chance, and makes heat a
 choice instead of only a limit.
 
 ### Tricks

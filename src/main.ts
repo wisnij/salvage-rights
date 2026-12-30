@@ -109,7 +109,7 @@ const tips = {
   tear: {
     heading: "That part is loose",
     text: [
-      "The enemy is open.  Tap the white button to tear the part off.",
+      "The enemy is off balance.  Tap the white button to tear the part off.",
       "You can use it straight away, and you keep it if you win.  Your fist also tears off a part when it breaks it.",
     ],
   },
