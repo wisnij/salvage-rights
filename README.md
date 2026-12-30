@@ -42,6 +42,8 @@ GitHub Pages.
 - `src/version.ts`: the version number and its release date.  See
   [CLAUDE.md](CLAUDE.md) for when to change them.
 - `src/main.ts`: connects everything.
+- `public/licenses.txt`: the licenses of three.js and the font, which the About
+  window links to.  Update it when these change.
 
 In a fight, a keyboard also works: 1 to 9 attack a target, E evades, V vents, and
 P pauses.

@@ -203,14 +203,21 @@ export function dialog(heading: string, body: (Node | string)[], buttons: HTMLEl
 
 /** Shows which version of the game this is, and where it comes from. */
 export function aboutDialog(onClose: () => void): HTMLElement {
-  // It opens a new tab, so that the game stays open.
-  const source = h("a", { class: "secondary" }, "Source code on GitHub");
-  source.href = repository;
-  source.target = "_blank";
-  source.rel = "noopener";
+  // The links open a new tab, so that the game stays open.
+  const link = (text: string, href: string): HTMLElement => {
+    const a = h("a", { class: "secondary" }, text);
+    a.href = href;
+    a.target = "_blank";
+    a.rel = "noopener";
+    return a;
+  };
   return dialog(
     title,
     [`v${version}, released ${releaseDate}`],
-    [source, h("button", { class: "primary", onclick: onClose }, "Close")],
+    [
+      link("Source code on GitHub", repository),
+      link("Licenses", "licenses.txt"),
+      h("button", { class: "primary", onclick: onClose }, "Close"),
+    ],
   );
 }
