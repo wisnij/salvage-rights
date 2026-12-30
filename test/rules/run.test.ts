@@ -333,9 +333,10 @@ describe("difficulty", () => {
     });
     expect(measured).toHaveLength(3);
     const [easy, normal, hard] = measured;
-    expect(normal).toMatchObject({ aim: 1, delay: 1, damage: 1 });
+    expect(normal).toMatchObject({ aim: 1, delay: 1 });
     expect(easy!.si).toBeLessThan(normal!.si);
-    expect(easy!.damage).toBeLessThan(1);
+    expect(easy!.damage).toBeLessThan(normal!.damage!);
+    expect(hard!.damage).toBeGreaterThan(normal!.damage!);
     expect(hard!.si).toBeGreaterThan(normal!.si);
     expect(easy!.aim).toBeGreaterThan(1);
     expect(hard!.aim).toBeLessThan(1);

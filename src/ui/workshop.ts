@@ -5,6 +5,8 @@ import {
   kindNames,
   modelOf,
   partCondition,
+  powerSupply,
+  powerUsed,
   type Part,
   type PartKind,
 } from "../rules/parts.ts";
@@ -19,8 +21,6 @@ import {
   partsOfKind,
   partRepairPrice,
   planEquip,
-  powerSupply,
-  powerUsed,
   repairPrice,
   scrapValue,
   slotsFor,

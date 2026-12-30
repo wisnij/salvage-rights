@@ -9,10 +9,13 @@ import {
   assignSlots,
   bySlot,
   createPart,
+  fitsPower,
   freeSlot,
   isWorking,
   modelOf,
   partModels,
+  powerSupply,
+  powerUsed,
   reserveUids,
   type Part,
   type PartKind,
@@ -81,6 +84,9 @@ export interface RunStats {
   partsTaken: number;
   scrapFound: number;
   fightSeconds: number;
+  perfects: number;
+  /** Components torn off in fights. */
+  tears: number;
 }
 
 /** Plain data, so that it can be saved. */
@@ -106,11 +112,10 @@ export interface Run {
 export const runVersion = 2;
 const baseSi = 130;
 const siPerHull = 25;
-/** Power without any generator. */
-const basePower = 4;
 export const siPerScrap = 4;
 /** The cost to repair a component, as a share of its scrap value. */
 const partRepairFactor = 0.6;
+const firstWeaponCondition = 0.75;
 
 export function startRun(random: Random, difficulty: DifficultyId = "normal"): Run {
   const run: Run = {
@@ -127,7 +132,7 @@ export function startRun(random: Random, difficulty: DifficultyId = "normal"): R
     levels: { hull: 0, plating: 0, mount: 0, bay: 0, rack: 0 },
     options: [],
     seen: [],
-    stats: { fightsWon: 0, partsTaken: 0, scrapFound: 0, fightSeconds: 0 },
+    stats: { fightsWon: 0, partsTaken: 0, scrapFound: 0, fightSeconds: 0, perfects: 0, tears: 0 },
   };
   run.options = createOptions(run, random);
   return run;
@@ -157,24 +162,6 @@ export function spareSlots(run: Run): number {
 /** The equipped parts of one kind, in the order of their slots. */
 export function partsOfKind(run: Run, kind: PartKind): Part[] {
   return run.parts.filter((part) => modelOf(part).kind === kind).sort(bySlot);
-}
-
-export function powerSupply(parts: Part[]): number {
-  for (const part of parts) {
-    const model = modelOf(part);
-    if (model.kind === "generator") {
-      return model.output;
-    }
-  }
-  return basePower;
-}
-
-export function powerUsed(parts: Part[]): number {
-  return parts.reduce((sum, part) => sum + modelOf(part).power, 0);
-}
-
-export function fitsPower(parts: Part[]): boolean {
-  return powerUsed(parts) <= powerSupply(parts);
 }
 
 /** The equipped parts after a change, or a reason that it is not allowed. */
@@ -361,8 +348,16 @@ function createFightOption(
   return {
     type: "fight",
     enemy: design.id,
-    si: Math.round(design.si * growth * findDifficulty(run.difficulty).enemySi),
-    parts: assignSlots(partIds.map((id) => createPart(id, 1, design.style))),
+    si: Math.round(
+      design.si * growth * areaAt(run.area).enemySi * findDifficulty(run.difficulty).enemySi,
+    ),
+    parts: assignSlots(
+      partIds.map((id) => {
+        // The first enemy's weapon is worn, so that a new player soon tears it off.
+        const worn = run.area === 0 && run.stop === 0 && partModels.get(id)?.kind === "weapon";
+        return createPart(id, worn ? firstWeaponCondition : 1, design.style);
+      }),
+    ),
     spares: (design.spares ?? []).map((id) => createPart(id, 1, design.style)),
   };
 }
@@ -421,11 +416,14 @@ export function playerSpec(run: Run): FighterSpec {
     armor: run.levels.plating,
     parts: run.parts,
     spares: run.spares,
+    weaponSlots: slotsFor(run, "weapon"),
+    perfectSeconds: findDifficulty(run.difficulty).perfectSeconds,
   };
 }
 
 export function enemySpec(run: Run, option: FightOption): FighterSpec {
   const design = findEnemy(option.enemy);
+  const difficulty = findDifficulty(run.difficulty);
   return {
     name: design.name,
     si: option.si,
@@ -435,7 +433,8 @@ export function enemySpec(run: Run, option: FightOption): FighterSpec {
     spares: option.spares,
     thermalTaken: design.thermalTaken,
     shockTaken: design.shockTaken,
-    damageDealt: findDifficulty(run.difficulty).enemyDamage,
+    damageDealt: difficulty.enemyDamage * areaAt(run.area).enemyDamage,
+    steadySeconds: difficulty.steadySeconds,
   };
 }
 
@@ -470,6 +469,8 @@ export function finishFight(
   const design = findEnemy(option.enemy);
   run.seen.push(design.id);
   run.stats.fightSeconds += fight.time;
+  run.stats.perfects += fight.tally.perfects;
+  run.stats.tears += fight.tally.tears;
   run.si = Math.ceil(fight.player.si);
   run.parts = fight.player.parts.filter(isWorking);
   run.spares = fight.player.spares.filter(isWorking);
@@ -479,7 +480,7 @@ export function finishFight(
   }
   run.stats.fightsWon += 1;
   gainScrap(run, reward(run, design));
-  run.salvage = [...fight.enemy.parts, ...fight.enemy.spares].filter(isWorking);
+  run.salvage = [...fight.haul, ...fight.enemy.parts, ...fight.enemy.spares].filter(isWorking);
   for (const part of run.salvage) {
     part.slot = null;
     part.durability = Math.max(1, Math.round(part.durability));
@@ -533,6 +534,7 @@ export function parseRun(text: string | null): Run | null {
     if (run.version !== runVersion) {
       return null;
     }
+    run.stats = { ...run.stats, perfects: run.stats.perfects ?? 0, tears: run.stats.tears ?? 0 };
     findDifficulty(run.difficulty); // Throws if it is unknown.
     const parts = [
       ...run.parts,

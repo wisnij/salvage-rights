@@ -6,7 +6,12 @@ import { findEnemy } from "./rules/enemies.ts";
 import { findDifficulty, type DifficultyId } from "./rules/difficulty.ts";
 import {
   canFire,
+  canRush,
+  canSteam,
   Fight,
+  isOpen,
+  isValidTarget,
+  rules,
   type FightEvent,
   type Target,
   type Weapon,
@@ -28,7 +33,9 @@ import {
   type Run,
   type StopOption,
 } from "./rules/run.ts";
+import { heavyHit } from "./scene/robot.ts";
 import { Stage } from "./scene/stage.ts";
+import { Tempo } from "./scene/tempo.ts";
 import { areaIntros, defeatFor, lastEntry, prologue, ticketFor } from "./story.ts";
 import { ChooseScreen } from "./ui/chooseScreen.ts";
 import { h } from "./ui/dom.ts";
@@ -69,6 +76,12 @@ interface Battle {
   /** The weapon that the player picked, if it has not fired yet. */
   picked: Weapon | null;
   paused: boolean;
+  /** The attack that the sound has announced already. */
+  cued: object | null;
+  /** Seconds that the player waited while a weapon could be rushed. */
+  idle: number;
+  /** Seconds since the last heartbeat of the last stand. */
+  heartbeat: number;
   /** Seconds since the fight ended. */
   ended: number;
   finished: boolean;
@@ -82,12 +95,29 @@ const tips = {
       "Hitting the frame lowers the enemy's structural integrity (SI), and you win when it reaches zero.  Hitting a component can destroy it, which stops it working, but then you cannot salvage it.",
     ],
   },
-  aim: {
+  perfect: {
     heading: "It is aiming at you",
     text: [
-      "The red line shows what it will hit.  Tap Evade just before it fires, and the shot will miss.",
-      "You can also hit the weapon that is aiming, to interrupt it.",
+      "The ring closes on the spot that it will hit.  Tap Evade before it lands, and the shot misses.",
+      "If you wait until the button turns white, the enemy also loses its balance.  For a moment it cannot act, and hits on its frame do more damage.",
     ],
+  },
+  tear: {
+    heading: "That part is loose",
+    text: [
+      "The enemy is open.  Tap the white button to tear the part off.",
+      "You can use it straight away, and you keep it if you win.  Your fist also tears off a part when it breaks it.",
+    ],
+  },
+  rush: {
+    heading: "You can rush a weapon",
+    text: [
+      "Tap a weapon that is at least half charged, and it is ready at once.  This costs heat, but less if you wait longer.",
+    ],
+  },
+  steam: {
+    heading: "You are very hot",
+    text: ["You are losing SI.  Vent now, and the steam also knocks the enemy off balance."],
   },
   heat: {
     heading: "You are getting hot",
@@ -104,6 +134,7 @@ class Game {
   private readonly canvas = find("view", HTMLCanvasElement);
   private readonly stage = new Stage(this.canvas);
   private readonly sound = new Sound();
+  private readonly tempo = new Tempo();
   private readonly seenTips: Set<string>;
   private run: Run | null = null;
   private battle: Battle | null = null;
@@ -123,6 +154,12 @@ class Game {
     });
     addEventListener("keydown", (event) => this.onKey(event));
     this.canvas.addEventListener("pointerdown", (event) => this.onTapScene(event));
+    addEventListener("pointerdown", () => {
+      // The end of a fight can be skipped after a moment.
+      if (this.battle !== null && this.battle.ended > 1) {
+        this.battle.ended = Infinity;
+      }
+    });
     this.overlay.addEventListener("click", (event) => {
       if (event.target instanceof HTMLButtonElement) {
         this.sound.click();
@@ -160,6 +197,10 @@ class Game {
 
   /** Tells the stage which part of the screen is free. */
   private measure(): void {
+    if (this.battle !== null && this.battle.fight.winner !== null) {
+      this.showWholeScene();
+      return;
+    }
     const gap = this.ui.querySelector(".gap")?.getBoundingClientRect();
     this.stage.setRegion({
       top: gap?.top ?? 0,
@@ -167,6 +208,10 @@ class Game {
       left: gap?.left ?? 0,
       right: gap?.right ?? innerWidth,
     });
+  }
+
+  private showWholeScene(): void {
+    this.stage.setRegion({ top: 0, bottom: innerHeight, left: 0, right: innerWidth }, true);
   }
 
   private save(): void {
@@ -221,11 +266,15 @@ class Game {
     );
   }
 
-  private newRun(difficulty: DifficultyId): void {
+  private newRun(difficulty: DifficultyId, skipPrologue = false): void {
     this.run = startRun(Math.random, difficulty);
     this.save();
     this.enterArea(0);
     this.stage.setPlayer(this.run.parts);
+    if (skipPrologue) {
+      this.showChoices();
+      return;
+    }
     this.show(
       storyScreen(null, prologue.map((page) => [page]), () => this.showAreaIntro()),
     );
@@ -431,10 +480,14 @@ class Game {
       ready: [],
       picked: null,
       paused: false,
+      cued: null,
+      idle: 0,
+      heartbeat: 0,
       ended: 0,
       finished: false,
     };
     this.unusedSeconds = 0;
+    this.tempo.reset();
     this.show(hud.root);
   }
 
@@ -455,11 +508,11 @@ class Game {
 
   private shoot(target: Target): void {
     const { battle } = this;
-    if (!this.isFighting(battle)) {
+    if (!this.isFighting(battle) || battle.fight.tear(target)) {
       return;
     }
     const weapon = this.selectedWeapon(battle);
-    if (weapon === null || (target !== "frame" && !isWorking(target))) {
+    if (weapon === null || !isValidTarget(battle.fight.enemy, target)) {
       return;
     }
     battle.fight.fire("player", weapon, target);
@@ -468,9 +521,17 @@ class Game {
   }
 
   private pickWeapon(weapon: Weapon): void {
-    if (this.isFighting(this.battle) && canFire(this.battle.fight.player, weapon)) {
-      this.battle.picked = weapon;
+    const { battle } = this;
+    if (!this.isFighting(battle)) {
+      return;
+    }
+    const { fight } = battle;
+    if (canFire(fight.player, weapon)) {
+      battle.picked = weapon;
       this.sound.click();
+    } else if (canRush(fight.player, weapon) && fight.rush("player", weapon)) {
+      battle.picked = weapon;
+      this.seenTips.add("rush"); // The player has found it.
     }
   }
 
@@ -610,6 +671,7 @@ class Game {
     this.seenTips.add(id);
     localStorage.setItem(tipsKey, [...this.seenTips].join());
     this.battle.paused = true;
+    this.tempo.reset();
     const tip = tips[id];
     const node = dialog(tip.heading, [...tip.text], [
       h("button", { class: "primary", onclick: () => this.resumeFight() }, "Got it"),
@@ -632,18 +694,83 @@ class Game {
       this.stage.handle(event, fight);
       battle.hud.handle(event);
       this.playSound(event);
+      this.setTempo(event);
+    }
+    const threat = fight.threat();
+    if (threat !== null && threat.first <= (fight.player.perfectSeconds ?? rules.perfectSeconds)) {
+      if (battle.cued !== threat.key) {
+        battle.cued = threat.key;
+        this.sound.cue();
+      }
     }
     if (fight.winner !== null) {
+      this.tempo.reset();
+      battle.hud.end();
+      this.showWholeScene();
       return;
     }
-    if (battle.ready.length > 0) {
+    if (fight.player.lastStand !== null) {
+      battle.heartbeat -= seconds;
+      if (battle.heartbeat <= 0) {
+        battle.heartbeat = 0.8;
+        this.sound.heartbeat();
+      }
+    }
+    this.showTips(battle, seconds);
+  }
+
+  /** Shows at most one tip, and only when the player can use it. */
+  private showTips(battle: Battle, seconds: number): void {
+    const { fight } = battle;
+    const { player, enemy } = fight;
+    const canWait = !battle.ready.some((weapon) => canFire(player, weapon));
+    const canHurry = player.weapons.some((weapon) => canRush(player, weapon));
+    battle.idle = canWait && canHurry ? battle.idle + seconds : 0;
+    if (!canWait) {
       this.showTip("fire");
     }
-    if (fight.enemy.weapons.some((w) => w.aim !== null && w.aim.secondsLeft < w.aim.totalSeconds * 0.6)) {
-      this.showTip("aim");
-    }
-    if (fight.player.heat > 42) {
+    if (enemy.weapons.some((w) => w.aim !== null && w.aim.secondsLeft < w.aim.totalSeconds * 0.6)) {
+      this.showTip("perfect");
+    } else if (isOpen(enemy) && enemy.parts.some((part) => fight.canTear(part))) {
+      this.showTip("tear");
+    } else if (canSteam(player)) {
+      this.showTip("steam");
+    } else if (player.heat > 42) {
       this.showTip("heat");
+    } else if (battle.idle > 1.2 && this.currentRun().stats.fightsWon > 0) {
+      this.showTip("rush");
+    }
+  }
+
+  /** Slow motion and short stops for the big moments, and for nothing else. */
+  private setTempo(event: FightEvent): void {
+    const { tempo } = this;
+    switch (event.type) {
+      case "perfect":
+        tempo.slow(0.3, 0.45);
+        break;
+      case "torn":
+        tempo.freeze(0.08);
+        tempo.slow(0.4, 0.25);
+        break;
+      case "hit":
+        if (event.critical || event.siDamage + event.partDamage >= heavyHit) {
+          tempo.freeze(0.06);
+        }
+        break;
+      case "destroyed":
+        tempo.slow(0.5, 0.2);
+        break;
+      case "shutdown":
+        if (event.side === "enemy") {
+          tempo.slow(0.5, 0.2);
+        }
+        break;
+      case "lastStand":
+        tempo.slow(0.3, 0.6);
+        break;
+      default:
+        break;
     }
   }
 
@@ -661,12 +788,28 @@ class Game {
         break;
       case "aiming":
         if (event.weapon.aim !== null) {
-          sound.aim(event.weapon.aim.totalSeconds);
+          sound.aim();
         }
         break;
       case "destroyed":
         sound.explosion(0.8);
         break;
+      case "torn":
+      case "finish":
+        sound.tear();
+        break;
+      case "rushed":
+        sound.rush(this.battle?.fight.player.heat ?? 0);
+        break;
+      case "survived":
+        sound.restart();
+        break;
+      case "emptied":
+        sound.ratchet();
+        break;
+      case "perfect":
+      case "opened":
+      case "steam":
       case "interrupted":
         sound.interrupt();
         break;
@@ -707,7 +850,15 @@ class Game {
       this.sound.lose();
       this.run = null;
       this.save();
-      this.show(endScreen(run, false, defeatFor(area, Math.random), () => this.showTitle()));
+      this.show(
+        endScreen(
+          run,
+          false,
+          defeatFor(area, Math.random),
+          () => this.showTitle(),
+          () => this.newRun(run.difficulty, true),
+        ),
+      );
       return;
     }
     this.sound.win();
@@ -737,14 +888,15 @@ class Game {
         // The last hit plays in slow motion.
         battle.ended += elapsed;
         shown *= battle.ended < 1 ? 0.35 : 1;
-        if (battle.ended > 3.2 && !battle.finished) {
+        if (battle.ended > 2.6 && !battle.finished) {
           battle.finished = true;
           this.finishBattle(battle);
         }
       } else if (battle.paused) {
         shown = 0;
       } else {
-        this.unusedSeconds += elapsed;
+        shown = this.tempo.advance(elapsed);
+        this.unusedSeconds += shown;
         while (this.unusedSeconds >= stepSeconds && this.isFighting(battle)) {
           this.unusedSeconds -= stepSeconds;
           this.stepBattle(battle, stepSeconds);

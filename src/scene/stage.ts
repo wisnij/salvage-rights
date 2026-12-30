@@ -3,12 +3,21 @@
 import * as THREE from "three";
 import type { Area } from "../rules/areas.ts";
 import type { EnemyDesign } from "../rules/enemies.ts";
-import { otherSide, type Fight, type FightEvent, type Side, type Target, type Weapon } from "../rules/fight.ts";
+import {
+  isOpen,
+  otherSide,
+  type Fight,
+  type FightEvent,
+  type Side,
+  type Target,
+  type Weapon,
+} from "../rules/fight.ts";
 import type { Part, WeaponModel } from "../rules/parts.ts";
 import { damageColors, Effects } from "./effects.ts";
 import { Environment } from "./environment.ts";
 import { Finisher } from "./finisher.ts";
 import { FrameTimer } from "./frameTimer.ts";
+import { disposeTree } from "./build.ts";
 import { RobotModel } from "./robot.ts";
 
 export type Shot = "title" | "fight" | "meet" | "workshop" | "vista";
@@ -66,6 +75,10 @@ export class Stage {
   private shot: Shot = "title";
   private enemySize = 1;
   private region: Region = { top: 0, bottom: 1, left: 0, right: 1 };
+  /** The region that it moves to, for a smooth change. */
+  private nextRegion: Region | null = null;
+  /** How much the camera is drawn to the enemy, from 0 to 1. */
+  private focus = 0;
   private size = { width: 1, height: 1 };
   private time = 0;
   private readonly calmMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -108,8 +121,8 @@ export class Stage {
     this.scene.add(this.player.root);
   }
 
-  updatePlayerParts(parts: Part[]): void {
-    this.player.setParts(parts);
+  updatePlayerParts(parts: Part[], held: Part | null = null): void {
+    this.player.setParts(parts, held);
   }
 
   setEnemy(design: EnemyDesign | null, parts: Part[] = []): void {
@@ -135,8 +148,11 @@ export class Stage {
   }
 
   /** The part of the screen, in pixels, that the interface leaves free. */
-  setRegion(region: Region): void {
-    this.region = region;
+  setRegion(region: Region, smoothly = false): void {
+    this.nextRegion = smoothly && !this.calmMotion ? region : null;
+    if (this.nextRegion === null) {
+      this.region = region;
+    }
   }
 
   resize(width: number, height: number): void {
@@ -241,6 +257,56 @@ export class Stage {
         }
         break;
       }
+      case "torn":
+        this.showTear(robot, other, event.part, fight);
+        break;
+      case "emptied":
+        this.showPlayerParts(fight);
+        break;
+      case "perfect":
+        this.effects.ring(robot.targetPosition("frame"), 0xffffff, 1.8);
+        this.effects.sparks(robot.targetPosition("frame"), 0xffffff, 16, 5);
+        break;
+      case "opened":
+        this.effects.sparks(robot.targetPosition("frame"), 0xffd58a, 18, 5);
+        if (event.cause === "fall") {
+          for (let i = 0; i < 8; i++) {
+            this.effects.puff(robot.root.position, { color: 0xa09080, size: 0.7, rise: 0.8 });
+          }
+          this.effects.addShake(0.25);
+        }
+        break;
+      case "rushed": {
+        const position = robot.muzzlePosition(event.weapon);
+        this.effects.sparks(position, 0xff8a3a, 14, 4);
+        this.effects.flash(position, 0xff8a3a, 14);
+        break;
+      }
+      case "steam": {
+        const from = robot.targetPosition("frame");
+        const way = other.targetPosition("frame").sub(from).normalize();
+        for (let i = 0; i < 24; i++) {
+          this.effects.puff(from, {
+            color: 0xe8eef0,
+            size: 0.6,
+            rise: 0.5,
+            alpha: 0.5,
+            push: way
+              .clone()
+              .multiplyScalar(4 + Math.random() * 6)
+              .add(new THREE.Vector3((Math.random() - 0.5) * 3, Math.random(), (Math.random() - 0.5) * 3)),
+          });
+        }
+        this.effects.addShake(0.3);
+        break;
+      }
+      case "lastStand":
+        this.effects.sparks(robot.targetPosition("frame"), 0xff6a4a, 30, 6);
+        this.effects.addShake(0.5);
+        break;
+      case "survived":
+        this.effects.ring(robot.targetPosition("frame"), 0xbfffd8, 3);
+        break;
       case "destroyed":
         robot.breakPart(event.part);
         this.effects.addShake(0.25);
@@ -267,7 +333,11 @@ export class Stage {
         }
         break;
       case "swapped":
-        robot.setParts(fight[event.side].parts);
+        if (event.side === "player") {
+          this.showPlayerParts(fight);
+        } else {
+          robot.setParts(fight.enemy.parts);
+        }
         this.effects.sparks(robot.targetPosition(event.swap.incoming), 0xbfffd8, 16, 3);
         break;
       case "lightning": {
@@ -281,6 +351,40 @@ export class Stage {
       default:
         break;
     }
+  }
+
+  private showPlayerParts(fight: Fight): void {
+    const held = fight.player.weapons[0];
+    this.player.setParts(
+      fight.player.parts,
+      held?.shotsLeft === undefined ? null : held.part,
+    );
+  }
+
+  /** A robot pulls a component off the other one. */
+  private showTear(from: RobotModel, to: RobotModel, part: Part, fight: Fight): void {
+    const pull = 0.22;
+    to.startLunge(pull);
+    this.effects.after(pull, () => {
+      const position = from.targetPosition(part);
+      const object = from.release(part);
+      this.effects.sparks(position, 0xffd58a, 26, 7);
+      this.effects.chunks(position, 6);
+      this.effects.flash(position, 0xffd58a, 40);
+      this.effects.addShake(0.4);
+      const arrive = (): void => {
+        this.showPlayerParts(fight);
+        this.effects.sparks(to.targetPosition("frame"), 0xbfffd8, 12, 3);
+      };
+      if (object === null) {
+        arrive();
+      } else {
+        this.effects.flyObject(object, () => to.targetPosition("frame"), 0.35, () => {
+          disposeTree(object);
+          arrive();
+        });
+      }
+    });
   }
 
   /** Shows one shot leaving a weapon. */
@@ -363,6 +467,18 @@ export class Stage {
     this.player.update(seconds, fight?.player ?? null);
     this.enemy?.update(seconds, fight?.enemy ?? null);
     this.effects.update(seconds);
+    const open = fight !== null && fight.winner === null && isOpen(fight.enemy) && !this.calmMotion;
+    this.focus += ((open ? 1 : 0) - this.focus) * (1 - Math.exp(-seconds * 9));
+    if (this.nextRegion !== null) {
+      const ease = 1 - Math.exp(-seconds * 8);
+      const { region, nextRegion } = this;
+      this.region = {
+        top: region.top + (nextRegion.top - region.top) * ease,
+        bottom: region.bottom + (nextRegion.bottom - region.bottom) * ease,
+        left: region.left + (nextRegion.left - region.left) * ease,
+        right: region.right + (nextRegion.right - region.right) * ease,
+      };
+    }
     this.updateCamera(seconds);
     this.finisher.render(this.scene, this.camera);
   }
@@ -385,8 +501,9 @@ export class Stage {
     const ease = 1 - Math.exp(-seconds * 3);
     this.cameraPosition.lerp(goal, ease);
     this.cameraTarget.lerp(this.targetOf(this.shot), ease);
-    this.camera.position.copy(this.cameraPosition);
-    this.camera.lookAt(this.cameraTarget);
+    const toward = enemySpot.clone().setY(1.7);
+    this.camera.position.copy(this.cameraPosition).lerp(toward, this.focus * 0.1);
+    this.camera.lookAt(this.cameraTarget.clone().lerp(toward, this.focus * 0.25));
     if (!this.calmMotion) {
       const shake = this.effects.shake ** 2;
       this.camera.position.x += (Math.random() - 0.5) * shake * 0.7;

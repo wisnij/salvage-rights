@@ -22,6 +22,8 @@ interface PartVisual {
 }
 
 const slots = ["body", "metal", "accent", "glow"] as const;
+/** Damage that pushes a robot back. */
+export const heavyHit = 16;
 const soot = new THREE.Color(0x14110f);
 const white = new THREE.Color(0xffffff);
 const heatRed = new THREE.Color(0xff3a10);
@@ -33,6 +35,8 @@ const weaponMounts: [number, number, number][] = [
   [0.5, 1.28, -0.2],
   [-0.5, 1.28, -0.2],
 ];
+/** Where a weapon is shown that was torn off and is only held. */
+const heldSlot = 3;
 
 const mounts: Record<Exclude<PartKind, "weapon" | "legs">, [number, number, number]> = {
   generator: [0, -0.12, 0.46],
@@ -95,6 +99,13 @@ export class RobotModel {
   private shiver = 0;
   private smokeWait = 0;
   private dead = false;
+  /** How far it leans back because it lost its balance, from 0 to 1. */
+  private stagger = 0;
+  /** How far it was pushed back by a heavy hit, from 0 to 1. */
+  private knock = 0;
+  private sunk = 0;
+  /** Components that were torn off.  They must not come back. */
+  private readonly gone = new Set<number>();
   private readonly shield: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private shieldHit = 0;
 
@@ -127,9 +138,17 @@ export class RobotModel {
     this.body.add(this.shield);
   }
 
-  /** Rebuilds the model if the parts have changed. */
-  setParts(parts: Part[]): void {
-    const key = parts.map((part) => `${part.uid}:${part.slot}`).join();
+  /**
+   * Rebuilds the model if the parts have changed.  A held weapon is one that was
+   * torn off and has no slot.
+   */
+  setParts(equipped: Part[], held: Part | null = null): void {
+    const parts = equipped.filter((part) => !this.gone.has(part.uid));
+    if (held !== null) {
+      parts.push(held);
+    }
+    const slotOf = (part: Part): number => (part === held ? heldSlot : (part.slot ?? 0));
+    const key = parts.map((part) => `${part.uid}:${slotOf(part)}`).join();
     if (key === this.partKey) {
       return;
     }
@@ -143,7 +162,7 @@ export class RobotModel {
     const armed = new Set<number>();
     for (const part of parts) {
       const { kind } = modelOf(part);
-      const slot = part.slot ?? 0;
+      const slot = slotOf(part);
       const materials = createMaterials(palettes[part.origin]);
       const shape = partShape(part.model);
       const group = shape.builder.build(materials);
@@ -193,6 +212,21 @@ export class RobotModel {
     this.upper.position.y = this.hipHeight + 0.62;
   }
 
+  /** Takes a component off the model, and returns it. */
+  release(part: Part): THREE.Object3D | null {
+    this.gone.add(part.uid);
+    const visual = this.visualOf(part);
+    if (visual === undefined) {
+      return null;
+    }
+    this.visuals = this.visuals.filter((v) => v !== visual);
+    if (visual.group.parent === null) {
+      return null;
+    }
+    visual.flash = 0;
+    return visual.group;
+  }
+
   private visualOf(part: Part): PartVisual | undefined {
     return this.visuals.find((v) => v.part.uid === part.uid);
   }
@@ -235,6 +269,9 @@ export class RobotModel {
 
   hitFlash(target: "frame" | Part, strength: number): void {
     this.shiver = Math.min(1, this.shiver + 0.25 + strength * 0.03);
+    if (strength >= heavyHit) {
+      this.knock = 1;
+    }
     const visual = target === "frame" ? undefined : this.visualOf(target);
     if (visual === undefined) {
       this.torsoFlash = 1;
@@ -388,13 +425,19 @@ export class RobotModel {
     const hovers = legs?.part.model === "skirt" && isWorking(legs.part) && !shutdown;
     const lift = hovers ? 0.12 + Math.sin(this.time * 2.2) * 0.07 : 0;
     const limp = legs === undefined || !isWorking(legs.part) ? 0.12 : 0;
+    // Without legs, the body lies on the ground.
+    const drop = legs === undefined ? this.hipHeight - 0.35 : limp > 0 ? 0.3 : 0;
+    this.sunk += (drop - this.sunk) * Math.min(1, seconds * 9);
+    const open = (fighter?.openLeft ?? 0) > 0;
+    this.stagger += ((open ? 1 : 0) - this.stagger) * Math.min(1, seconds * (open ? 12 : 5));
+    this.knock = Math.max(0, this.knock - seconds * 3.3);
     this.body.position.y = lift;
     this.body.rotation.z = Math.sin(this.time * 41) * this.shiver * 0.05;
     this.body.position.x = Math.sin(this.time * 53) * this.shiver * 0.08;
     this.upper.position.y =
-      this.hipHeight + 0.62 + Math.sin(this.time * 1.7) * 0.025 - this.slump * 0.14 - limp;
-    this.upper.rotation.x = this.slump * 0.34;
-    this.upper.rotation.z = limp;
+      this.hipHeight + 0.62 + Math.sin(this.time * 1.7) * 0.025 - this.slump * 0.14 - this.sunk;
+    this.upper.rotation.x = this.slump * 0.34 - this.stagger * 0.35 - this.knock * 0.12;
+    this.upper.rotation.z = limp + this.stagger * Math.sin(this.time * 6) * 0.09;
 
     const evading = (fighter?.evadeLeft ?? 0) > 0;
     const goal = evading ? this.evadeSide * 1.35 : 0;
@@ -402,12 +445,12 @@ export class RobotModel {
     this.body.position.x += this.evadeOffset;
     this.body.rotation.z -= this.evadeOffset * 0.12;
 
-    this.body.position.z = 0;
+    this.body.position.z = -this.knock * 0.25 - this.stagger * 0.12;
     if (this.lunge > 0) {
       this.lunge += seconds;
       const t = this.lunge / this.lungeSeconds;
       const reach = t < 1 ? t * t : Math.max(0, 1 - (t - 1) * 0.8);
-      this.body.position.z = reach * 4.4;
+      this.body.position.z += reach * 4.4;
       this.upper.rotation.x += Math.min(1, t) * reach * 0.25;
       if (t > 2.3) {
         this.lunge = 0;

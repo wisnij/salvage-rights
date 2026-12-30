@@ -15,6 +15,10 @@ export interface Difficulty {
   /** Multiplies the damage that enemies deal. */
   enemyDamage: number;
   /** True if the player sees how to defeat each enemy before a fight. */
+  /** An evade this long before the hit is perfect. */
+  perfectSeconds: number;
+  /** After it was open, an enemy keeps its balance for this long. */
+  steadySeconds: number;
   hints: boolean;
 }
 
@@ -27,6 +31,8 @@ export const difficulties: readonly Difficulty[] = [
     aimTime: 1.3,
     attackDelay: 2.2,
     enemyDamage: 0.6,
+    perfectSeconds: 0.7,
+    steadySeconds: 4,
     hints: true,
   },
   {
@@ -37,16 +43,20 @@ export const difficulties: readonly Difficulty[] = [
     aimTime: 1,
     attackDelay: 1,
     enemyDamage: 1,
+    perfectSeconds: 0.5,
+    steadySeconds: 6,
     hints: true,
   },
   {
     id: "hard",
     name: "Hard",
-    description: "Enemies are tougher, attack more often, and warn you less.  No hints",
+    description: "Enemies are tougher, hit harder, attack more often, and warn you less.  No hints",
     enemySi: 1.15,
     aimTime: 0.85,
     attackDelay: 0.6,
-    enemyDamage: 1,
+    enemyDamage: 1.35,
+    perfectSeconds: 0.4,
+    steadySeconds: 8,
     hints: false,
   },
 ];

@@ -4,18 +4,25 @@ import type { Habits } from "./enemies.ts";
 import {
   canEvade,
   canFire,
+  canUse,
   canVent,
+  chargeRate,
+  isOpen,
+  rules,
   sensorsOf,
   shotHeat,
   type Fight,
   type Random,
   type Target,
+  type Weapon,
 } from "./fight.ts";
 import { isWorking, modelOf } from "./parts.ts";
 
 const minDelay = 0.35;
 const maxDelay = 1.2;
 const ventAt = 62;
+/** It holds back its fist if a gun is ready within this time. */
+const patience = 1.5;
 
 export class EnemyPilot {
   private readonly habits: Habits;
@@ -31,10 +38,10 @@ export class EnemyPilot {
   }
 
   step(fight: Fight, seconds: number): void {
-    if (fight.winner !== null) {
+    const { enemy } = fight;
+    if (fight.winner !== null || isOpen(enemy)) {
       return;
     }
-    const { enemy } = fight;
     this.considerEvading(fight);
     this.considerSwapping(fight);
 
@@ -48,12 +55,7 @@ export class EnemyPilot {
     if (this.delay > 0 || aiming.length >= this.habits.aimsAtOnce) {
       return;
     }
-    const weapon = enemy.weapons.find(
-      (w) =>
-        w.aim === null &&
-        canFire(enemy, w) &&
-        enemy.heat + shotHeat(enemy, w) <= this.habits.heatLimit,
-    );
+    const weapon = this.chooseWeapon(fight);
     if (weapon === undefined) {
       return;
     }
@@ -63,8 +65,29 @@ export class EnemyPilot {
       "enemy",
       weapon,
       this.chooseTarget(fight),
-      weapon.model.aimSeconds * this.habits.aimFactor + warning,
+      weapon.model.aimSeconds * this.habits.aimFactor * (enemy.blinded ? rules.blindedAim : 1) +
+        warning,
     );
+  }
+
+  /** The heaviest gun that is ready.  It only punches if no gun is ready soon. */
+  private chooseWeapon({ enemy }: Fight): Weapon | undefined {
+    const usable = enemy.weapons.filter(
+      (w) =>
+        w.aim === null &&
+        canUse(enemy, w) &&
+        enemy.heat + shotHeat(enemy, w) <= this.habits.heatLimit,
+    );
+    const guns = usable
+      .filter((w) => w.part !== null)
+      .sort((a, b) => b.model.chargeSeconds - a.model.chargeSeconds);
+    const ready = guns.find((w) => canFire(enemy, w));
+    if (ready !== undefined) {
+      return ready;
+    }
+    const rate = Math.max(0.01, chargeRate(enemy));
+    const soon = guns.some((w) => ((1 - w.charge) * w.model.chargeSeconds) / rate < patience);
+    return soon ? undefined : usable.find((w) => w.part === null && canFire(enemy, w));
   }
 
   private nextDelay(): number {

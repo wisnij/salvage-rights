@@ -152,15 +152,21 @@ export function finaleScreen(onChoose: (ending: readonly string[]) => void): HTM
   );
 }
 
-export function endScreen(run: Run, won: boolean, text: string, onDone: () => void): HTMLElement {
+export function endScreen(
+  run: Run,
+  won: boolean,
+  text: string,
+  onDone: () => void,
+  onRetry?: () => void,
+): HTMLElement {
   const minutes = Math.floor(run.stats.fightSeconds / 60);
   const seconds = Math.round(run.stats.fightSeconds % 60);
   const rows: [string, string][] = [
     ["Difficulty", findDifficulty(run.difficulty).name],
     ["Reached", won ? "Orbit, and past it" : areaAt(run.area).name],
     ["Machines defeated", `${run.stats.fightsWon}`],
-    ["Parts taken", `${run.stats.partsTaken}`],
-    ["Scrap found", `${run.stats.scrapFound}`],
+    ["Perfect evades", `${run.stats.perfects}`],
+    ["Parts torn off", `${run.stats.tears}`],
     ["Time in combat", `${minutes} min ${seconds} s`],
   ];
   return h(
@@ -173,7 +179,12 @@ export function endScreen(run: Run, won: boolean, text: string, onDone: () => vo
         h("p", {}, text),
         h("dl", {}, ...rows.flatMap(([name, value]) => [h("dt", {}, name), h("dd", {}, value)])),
       ],
-      h("button", { class: "primary", onclick: onDone }, won ? "The end" : "Try again"),
+      ...(onRetry === undefined
+        ? [h("button", { class: "primary", onclick: onDone }, "The end")]
+        : [
+            h("button", { class: "primary", onclick: onRetry }, "Try again"),
+            h("button", { class: "secondary", onclick: onDone }, "Back to title"),
+          ]),
     ),
   );
 }

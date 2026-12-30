@@ -691,6 +691,26 @@ dd {
   opacity: 1;
 }
 
+.lines .threat-ring,
+.lines .threat-mark {
+  fill: none;
+  stroke: var(--danger);
+  stroke-width: 3;
+  opacity: 1;
+  visibility: hidden;
+}
+
+.lines .threat-mark {
+  stroke: #fff;
+  stroke-width: 1.5;
+  opacity: 0.7;
+}
+
+.lines .threat-ring.perfect {
+  stroke: #fff;
+  stroke-width: 5;
+}
+
 .visor-top,
 .visor-bottom {
   display: grid;
@@ -794,6 +814,14 @@ dd {
 
 .plate.ready .face .fill {
   background: #7a5914;
+}
+
+.plate.rushable .face .fill {
+  box-shadow: inset -3px 0 var(--action);
+}
+
+.plate.held:not(.selected) {
+  background: #fff;
 }
 
 .plate[data-zone="slow"] .status {
@@ -900,14 +928,24 @@ dd {
   text-shadow: none;
 }
 
-.fight-hud .evade.urgent {
-  animation: urgent 0.12s ease-in-out infinite alternate;
+/* An evade is perfect now. */
+.fight-hud .evade.perfect:not(:disabled) {
+  background: #fff;
+  color: #14100a;
 }
 
-@keyframes urgent {
-  to {
-    background: #ffe7ad;
-  }
+/* The fight is over, so the scene gets the whole screen. */
+.fight-hud .visor-top,
+.fight-hud .visor-bottom {
+  transition: transform 0.25s ease-in;
+}
+
+.fight-hud.over .visor-top {
+  transform: translateY(-110%);
+}
+
+.fight-hud.over .visor-bottom {
+  transform: translateY(110%);
 }
 
 /* Choosing a stop */
@@ -1127,6 +1165,15 @@ dd {
   height: 3px;
 }
 
+.notice.open {
+  font-weight: 700;
+  text-shadow: 0 0 6px #000;
+}
+
+.notice.open .fill {
+  background: #fff;
+}
+
 .notice.storm {
   text-shadow: 0 0 6px #000, 0 0 3px var(--shield);
 }
@@ -1253,6 +1300,43 @@ dd {
 
 .offline {
   opacity: 0.55;
+}
+
+/* A component that comes off as soon as the enemy is open. */
+.targets .target.loose:not(.tearable) {
+  background: repeating-linear-gradient(115deg, var(--action) 0 7px, #3a3423 7px 12px);
+}
+
+.targets .target.exposed {
+  background: #fff;
+}
+
+.target .offer {
+  display: none;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.1;
+}
+
+.targets .target.tearable,
+.targets .target.tearable .face,
+.targets .target.tearable .face .fill {
+  background: #fff;
+  color: #14100a;
+}
+
+.target.tearable {
+  font-weight: 700;
+  line-height: 1.15;
+  text-shadow: none;
+}
+
+.target.tearable .durability {
+  display: none;
+}
+
+.target.tearable .offer {
+  display: block;
 }
 
 .own-parts {
@@ -1529,8 +1613,12 @@ dd {
 
   .hurt::after,
   .failing .durability,
-  .player.low .si-fill,
-  .fight-hud .evade.urgent {
+  .player.low .si-fill {
     animation: none;
+  }
+
+  .fight-hud .visor-top,
+  .fight-hud .visor-bottom {
+    transition: none;
   }
 }

@@ -166,9 +166,45 @@ export class Sound {
     this.tone("sine", 95, 26, 0.7 * size, 0.8);
   }
 
-  aim(seconds: number): void {
+  aim(): void {
     this.tone("square", 620, 620, 0.06, 0.05);
-    this.tone("square", 880, 880, 0.09, 0.075, Math.max(0.1, seconds - 0.4));
+  }
+
+  /** The moment from which an evade is perfect. */
+  cue(): void {
+    this.tone("square", 880, 880, 0.09, 0.1);
+  }
+
+  perfect(): void {
+    this.tone("sine", 1320, 1320, 0.5, 0.2);
+    this.tone("sine", 2640, 2640, 0.4, 0.1);
+    navigator.vibrate?.(30);
+  }
+
+  /** An enemy loses its balance. */
+  opened(): void {
+    this.tone("sawtooth", 300, 90, 0.5, 0.12);
+  }
+
+  tear(): void {
+    this.hiss("bandpass", 3200, 600, 0.35, 0.7);
+    this.tone("sawtooth", 700, 120, 0.3, 0.2);
+    navigator.vibrate?.(30);
+  }
+
+  /** The pitch says how hot the robot is. */
+  rush(heat: number): void {
+    this.tone("sawtooth", 200, 500 + heat * 6, 0.22, 0.12);
+  }
+
+  steam(): void {
+    this.hiss("highpass", 1800, 500, 0.9, 0.7);
+    this.hiss("bandpass", 700, 300, 0.6, 0.5);
+  }
+
+  heartbeat(): void {
+    this.tone("sine", 70, 44, 0.16, 0.7);
+    this.tone("sine", 62, 40, 0.18, 0.5, 0.2);
   }
 
   evade(): void {

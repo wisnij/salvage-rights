@@ -2,9 +2,11 @@
 
 import {
   bySlot,
+  fitsPower,
   freeSlot,
   isWorking,
   modelOf,
+  partCondition,
   punch,
   type GeneratorModel,
   type LegsModel,
@@ -57,6 +59,42 @@ export const rules = {
 
   swapSeconds: 5,
   shotSpacing: 0.13,
+
+  /** Used if a difficulty does not say otherwise. */
+  perfectSeconds: 0.5,
+  steadySeconds: 6,
+  /** How long the enemy is open, in seconds, for each cause. */
+  openAfterPerfect: 2.2,
+  openAfterInterrupt: 1.1,
+  openAfterFall: 3,
+  openAfterSteam: 2,
+  /** Multiplies damage to the frame of an open enemy. */
+  openDamageTaken: 1.5,
+
+  /** A component in this condition or worse can be torn off an open enemy. */
+  looseAt: 0.5,
+  tearSeconds: 0.6,
+  /** An open enemy with this share of its SI can be finished off. */
+  finishAt: 0.15,
+  heldShots: 3,
+  heldShotsIfSlow: 2,
+  slowWeaponSeconds: 7,
+  tornModuleSi: 10,
+
+  /** What the loss of a component does to an enemy. */
+  lostRadiatorHeat: 35,
+  blindedAim: 1.4,
+  enemyPunchFactor: 0.6,
+
+  rushFrom: 0.5,
+  rushHeatPerSecond: 6,
+  /** Venting at this heat or above steams the enemy. */
+  steamAt: 80,
+  steamHeat: 10,
+
+  lastStandSeconds: 6,
+  lastStandCharge: 2,
+  lastStandSi: 10,
 } as const;
 
 /** What a fighter is built from. */
@@ -72,6 +110,12 @@ export interface FighterSpec {
   shockTaken?: number;
   /** Multiplies the damage of this fighter's weapons. */
   damageDealt?: number;
+  /** How many weapons it can carry.  The default is 2. */
+  weaponSlots?: number;
+  /** An evade this long before the hit is perfect. */
+  perfectSeconds?: number;
+  /** How long it keeps its balance after it was open. */
+  steadySeconds?: number;
 }
 
 export interface Aim {
@@ -88,6 +132,8 @@ export interface Weapon {
   charge: number;
   /** Set while an enemy is about to fire. */
   aim: Aim | null;
+  /** Set for a weapon that was torn off and is only held, in place of the fist. */
+  shotsLeft?: number;
 }
 
 export interface Swap {
@@ -111,6 +157,21 @@ export interface Fighter extends FighterSpec {
   /** Seconds that each stunned part stays offline, by uid. */
   stuns: Map<number, number>;
   swap: Swap | null;
+  /** Seconds since the present evade began. */
+  evadeAge: number;
+  /** True once the present evade was found to be perfect or not. */
+  evadeJudged: boolean;
+  /** While this is above 0, it has lost its balance and cannot act. */
+  openLeft: number;
+  /** While this is above 0, it cannot be put off balance so easily. */
+  steadyLeft: number;
+  /** True after it lost its sensors. */
+  blinded: boolean;
+  /** Seconds until it can act again after it tore something off. */
+  tearLeft: number;
+  /** Seconds left of its last stand, or null if it is not in one. */
+  lastStand: number | null;
+  hadLastStand: boolean;
 }
 
 interface Shot {
@@ -118,7 +179,24 @@ interface Shot {
   weapon: WeaponModel;
   target: Target;
   secondsLeft: number;
+  /** The same for all shots that were fired together. */
+  volley: number;
 }
+
+/** The next attack that reaches the player. */
+export interface Threat {
+  target: Target;
+  /** Seconds until the first and the last shot land. */
+  first: number;
+  last: number;
+  /** The same for as long as it is the same attack. */
+  key: object;
+}
+
+export type OpenCause = "perfect" | "interrupt" | "fall" | "steam";
+
+/** What happened to a component that the player tore off. */
+export type TornFate = "fitted" | "held" | "kept";
 
 /** Things that happened, for the interface and graphics to show. */
 export type FightEvent =
@@ -151,6 +229,15 @@ export type FightEvent =
       reason: "dodged" | "evaded" | "aim";
     }
   | { type: "destroyed"; side: Side; part: Part }
+  | { type: "torn"; side: Side; part: Part; fate: TornFate }
+  | { type: "finish"; side: Side }
+  | { type: "emptied"; side: Side; part: Part }
+  | { type: "perfect"; side: Side }
+  | { type: "opened"; side: Side; seconds: number; cause: OpenCause }
+  | { type: "steadied"; side: Side }
+  | { type: "rushed"; side: Side; weapon: Weapon }
+  | { type: "steam"; side: Side }
+  | { type: "lastStand" | "survived"; side: Side }
   | { type: "interrupted"; side: Side; weapon: Weapon }
   | { type: "aiming"; side: Side; weapon: Weapon }
   | { type: "evade" | "vent" | "shutdown" | "restart"; side: Side }
@@ -212,6 +299,14 @@ export function createFighter(spec: FighterSpec): Fighter {
     shutdown: false,
     stuns: new Map(),
     swap: null,
+    evadeAge: Infinity,
+    evadeJudged: true,
+    openLeft: 0,
+    steadyLeft: 0,
+    blinded: false,
+    tearLeft: 0,
+    lastStand: null,
+    hadLastStand: false,
   };
   fighter.shield = maxShield(fighter);
   return fighter;
@@ -261,13 +356,14 @@ export function armorOf(fighter: Fighter): number {
 
 /** How fast weapons charge, where 1 is the normal rate. */
 export function chargeRate(fighter: Fighter): number {
-  if (fighter.shutdown || fighter.ventLeft > 0) {
+  if (fighter.shutdown || fighter.ventLeft > 0 || fighter.openLeft > 0) {
     return 0;
   }
   const hotFraction =
     Math.max(0, fighter.heat - rules.hotAt) / (rules.maxHeat - rules.hotAt);
   return (
     (1 - hotFraction * (1 - rules.chargeRateAtMaxHeat)) *
+    (fighter.lastStand !== null ? rules.lastStandCharge : 1) *
     (generatorOf(fighter)?.chargeRate ?? rules.chargeRateWithoutGenerator) *
     product(modulesOf(fighter).map((m) => m.chargeRate))
   );
@@ -288,8 +384,9 @@ export function canFire(fighter: Fighter, weapon: Weapon): boolean {
   return (
     canUse(fighter, weapon) &&
     weapon.charge >= 1 &&
-    !fighter.shutdown &&
-    fighter.ventLeft <= 0
+    !isOpen(fighter) &&
+    fighter.ventLeft <= 0 &&
+    fighter.tearLeft <= 0
   );
 }
 
@@ -297,18 +394,47 @@ export function canEvade(fighter: Fighter): boolean {
   return (
     legsOf(fighter) !== undefined &&
     fighter.evadeCooldown <= 0 &&
-    !fighter.shutdown
+    !isOpen(fighter)
   );
 }
 
 export function canVent(fighter: Fighter): boolean {
+  return fighter.ventCooldown <= 0 && !isOpen(fighter) && fighter.heat > 0;
+}
+
+/** True if venting now would also hit the enemy with steam. */
+export function canSteam(fighter: Fighter): boolean {
+  return canVent(fighter) && fighter.heat >= rules.steamAt;
+}
+
+/** True while a fighter cannot act or defend itself. */
+export function isOpen(fighter: Fighter): boolean {
+  return fighter.openLeft > 0 || fighter.shutdown;
+}
+
+/** Heat that it costs to make a weapon ready at once. */
+export function rushHeat(fighter: Fighter, weapon: Weapon): number {
   return (
-    fighter.ventCooldown <= 0 && !fighter.shutdown && fighter.heat > 0
+    (1 - weapon.charge) *
+    weapon.model.chargeSeconds *
+    rules.rushHeatPerSecond *
+    product(modulesOf(fighter).map((m) => m.heatFactor))
   );
 }
 
-export function isValidTarget(target: Target): boolean {
-  return target === "frame" || isWorking(target);
+export function canRush(fighter: Fighter, weapon: Weapon): boolean {
+  return (
+    canUse(fighter, weapon) &&
+    weapon.charge >= rules.rushFrom &&
+    weapon.charge < 1 &&
+    !isOpen(fighter) &&
+    fighter.ventLeft <= 0
+  );
+}
+
+/** A component stops being a target when it is destroyed or torn off. */
+export function isValidTarget(fighter: Fighter, target: Target): boolean {
+  return target === "frame" || (isWorking(target) && fighter.parts.includes(target));
 }
 
 export class Fight {
@@ -317,7 +443,15 @@ export class Fight {
   readonly conditions: FightConditions;
   winner: Side | null = null;
   time = 0;
+  /** Components that the player tore off and could not fit. */
+  readonly haul: Part[] = [];
+  /** How often things happened, for the summary and the simulator. */
+  readonly tally = { perfects: 0, evades: 0, opens: 0, tears: 0, rushes: 0, steams: 0, lastStands: 0, survivals: 0 };
   private readonly random: Random;
+  /** The uids of components that came loose while the enemy was open. */
+  private readonly loosened = new Set<number>();
+  private volley = 0;
+  private threatKeys = new Map<number, object>();
   private shots: Shot[] = [];
   private events: FightEvent[] = [];
   private lightningIn: number;
@@ -348,6 +482,37 @@ export class Fight {
       .filter((shot) => shot.side !== side)
       .map((shot) => shot.secondsLeft);
     return times.length > 0 ? Math.min(...times) : null;
+  }
+
+  /** The next attack on the player, whether it is being aimed or on its way. */
+  threat(): Threat | null {
+    const threats: Threat[] = [];
+    const flying = this.shots.filter((shot) => shot.side === "enemy");
+    for (const volley of new Set(flying.map((shot) => shot.volley))) {
+      const shots = flying.filter((shot) => shot.volley === volley);
+      const times = shots.map((shot) => shot.secondsLeft);
+      threats.push({
+        target: shots[0]!.target,
+        first: Math.min(...times),
+        last: Math.max(...times),
+        key: this.threatKeys.get(volley) ?? shots[0]!,
+      });
+    }
+    for (const { aim, model } of this.enemy.weapons) {
+      if (aim !== null) {
+        const first = aim.secondsLeft + flightTime(model);
+        threats.push({
+          target: aim.target,
+          first,
+          last: first + (model.shots - 1) * rules.shotSpacing,
+          key: aim,
+        });
+      }
+    }
+    return threats.reduce<Threat | null>(
+      (next, threat) => (next === null || threat.first < next.first ? threat : next),
+      null,
+    );
   }
 
   /** Moves the fight forward.  Does nothing once the fight is over. */
@@ -381,10 +546,14 @@ export class Fight {
     if (!canFire(fighter, weapon)) {
       throw new Error(`${weapon.model.name} cannot fire yet`);
     }
-    if (!isValidTarget(target)) {
+    if (!isValidTarget(this[otherSide(side)], target)) {
       throw new Error("The target is already destroyed");
     }
     const flightSeconds = flightTime(weapon.model);
+    this.volley += 1;
+    if (weapon.aim !== null) {
+      this.threatKeys.set(this.volley, weapon.aim);
+    }
     weapon.charge = 0;
     weapon.aim = null;
     for (let i = 0; i < weapon.model.shots; i++) {
@@ -393,6 +562,7 @@ export class Fight {
         weapon: weapon.model,
         target,
         secondsLeft: flightSeconds + i * rules.shotSpacing,
+        volley: this.volley,
       });
     }
     this.events.push({
@@ -404,6 +574,195 @@ export class Fight {
       shots: weapon.model.shots,
     });
     this.addHeat(side, shotHeat(fighter, weapon));
+    this.useHeldShot(side, weapon);
+  }
+
+  /** A held weapon goes back to half charge, until it is empty. */
+  private useHeldShot(side: Side, weapon: Weapon): void {
+    if (weapon.shotsLeft === undefined) {
+      return;
+    }
+    weapon.shotsLeft -= 1;
+    weapon.charge = rules.rushFrom;
+    if (weapon.shotsLeft <= 0 && weapon.part !== null) {
+      this[side].weapons[0] = { ...createWeapon(null), charge: rules.rushFrom };
+      this.events.push({ type: "emptied", side, part: weapon.part });
+    }
+  }
+
+  /** Spends heat to make a weapon ready at once. */
+  rush(side: Side, weapon: Weapon): boolean {
+    const fighter = this[side];
+    if (this.winner !== null || !fighter.weapons.includes(weapon) || !canRush(fighter, weapon)) {
+      return false;
+    }
+    this.addHeat(side, rushHeat(fighter, weapon));
+    weapon.charge = 1;
+    this.tally.rushes += 1;
+    this.events.push({ type: "rushed", side, weapon });
+    return true;
+  }
+
+  /** True if a component would come off an open enemy with one pull. */
+  isLoose(part: Part): boolean {
+    return (
+      isValidTarget(this.enemy, part) &&
+      (partCondition(part) <= rules.looseAt || this.loosened.has(part.uid))
+    );
+  }
+
+  /** True if the player can tear this off now.  For the frame, that ends the fight. */
+  canTear(target: Target): boolean {
+    const { player, enemy } = this;
+    if (this.winner !== null || !isOpen(enemy) || player.shutdown || player.tearLeft > 0) {
+      return false;
+    }
+    return target === "frame"
+      ? enemy.si <= enemy.maxSi * rules.finishAt
+      : this.isLoose(target);
+  }
+
+  tear(target: Target): boolean {
+    if (!this.canTear(target)) {
+      return false;
+    }
+    if (target === "frame") {
+      this.enemy.si = 0;
+      this.events.push({ type: "finish", side: "enemy" });
+      return true;
+    }
+    this.player.tearLeft = rules.tearSeconds;
+    this.takePart(target);
+    return true;
+  }
+
+  /** The player gets a component of the enemy, and uses it at once. */
+  private takePart(part: Part): void {
+    const { player, enemy } = this;
+    const model = modelOf(part);
+    enemy.parts = enemy.parts.filter((p) => p !== part);
+    enemy.weapons = enemy.weapons.filter((w) => w.part !== part);
+    enemy.stuns.delete(part.uid);
+    if (enemy.swap?.outgoing === part) {
+      enemy.swap = null;
+    }
+    this.tally.tears += 1;
+
+    let fate: TornFate = "kept";
+    if (this.fit(part)) {
+      fate = "fitted";
+    } else {
+      this.haul.push(part);
+      if (model.kind === "weapon") {
+        fate = "held";
+        player.weapons[0] = {
+          ...createWeapon(part),
+          charge: 1,
+          shotsLeft:
+            model.chargeSeconds >= rules.slowWeaponSeconds ? rules.heldShotsIfSlow : rules.heldShots,
+        };
+      }
+    }
+    switch (model.kind) {
+      case "generator":
+        for (const weapon of player.weapons) {
+          weapon.charge = canUse(player, weapon) ? 1 : weapon.charge;
+        }
+        break;
+      case "radiator":
+        player.heat = 0;
+        break;
+      case "legs":
+        player.evadeCooldown = 0;
+        break;
+      case "module":
+        if (player.lastStand === null) {
+          player.si = Math.min(player.maxSi, player.si + rules.tornModuleSi);
+        }
+        break;
+      default:
+        break;
+    }
+    this.events.push({ type: "torn", side: "enemy", part, fate });
+    this.lostPart(part);
+  }
+
+  /** Fits a component into a slot of the player that is empty or destroyed. */
+  private fit(part: Part): boolean {
+    const { player } = this;
+    const { kind } = modelOf(part);
+    if (player.swap !== null && modelOf(player.swap.incoming).kind === kind) {
+      return false;
+    }
+    const same = player.parts.filter((p) => modelOf(p).kind === kind);
+    const working = same.filter(isWorking);
+    const room = kind === "weapon" ? (player.weaponSlots ?? 2) : 1;
+    if (working.length >= room || !fitsPower([...player.parts.filter(isWorking), part])) {
+      return false;
+    }
+    if (same.length >= room) {
+      const broken = same.find((p) => !isWorking(p));
+      player.parts = player.parts.filter((p) => p !== broken);
+      player.weapons = player.weapons.filter((w) => w.part === null || w.part !== broken);
+    }
+    part.slot = freeSlot(player.parts, kind);
+    player.parts.push(part);
+    if (kind === "weapon") {
+      this.addWeapon(player, { ...createWeapon(part), charge: 1 });
+    }
+    return true;
+  }
+
+  /** Adds a weapon after the fist, in the order of the slots. */
+  private addWeapon(fighter: Fighter, weapon: Weapon): void {
+    const [fist, ...others] = fighter.weapons;
+    const next = others.findIndex(
+      (w) => w.part !== null && weapon.part !== null && bySlot(w.part, weapon.part) > 0,
+    );
+    others.splice(next < 0 ? others.length : next, 0, weapon);
+    fighter.weapons = [fist!, ...others];
+  }
+
+  /** What an enemy suffers at once when it loses a component. */
+  private lostPart(part: Part): void {
+    const { enemy } = this;
+    switch (modelOf(part).kind) {
+      case "legs":
+        this.open(rules.openAfterFall, "fall", true);
+        break;
+      case "generator":
+        for (const weapon of enemy.weapons) {
+          weapon.charge = 0;
+          weapon.aim = null;
+        }
+        break;
+      case "radiator":
+        this.addHeat("enemy", rules.lostRadiatorHeat);
+        break;
+      case "sensors":
+        enemy.blinded = true;
+        break;
+      default:
+        break;
+    }
+  }
+
+  /**
+   * Puts the enemy off balance.  Unless it `always` works, it does nothing for a
+   * while after the last time.
+   */
+  private open(seconds: number, cause: OpenCause, always = false): void {
+    const { enemy } = this;
+    if (enemy.si <= 0 || (!always && enemy.steadyLeft > 0 && enemy.openLeft <= 0)) {
+      return;
+    }
+    for (const weapon of enemy.weapons) {
+      weapon.aim = null;
+    }
+    enemy.evadeLeft = 0;
+    enemy.openLeft = Math.max(enemy.openLeft, seconds);
+    this.tally.opens += 1;
+    this.events.push({ type: "opened", side: "enemy", seconds, cause });
   }
 
   /** Starts aiming.  The weapon fires by itself when the time runs out. */
@@ -420,6 +779,8 @@ export class Fight {
     }
     fighter.evadeLeft = legs.evadeSeconds;
     fighter.evadeCooldown = legs.evadeCooldown;
+    fighter.evadeAge = 0;
+    fighter.evadeJudged = false;
     this.events.push({ type: "evade", side });
     this.addHeat(side, rules.evadeHeat);
     return true;
@@ -430,9 +791,16 @@ export class Fight {
     if (this.winner !== null || !canVent(fighter)) {
       return false;
     }
+    const steams = side === "player" && canSteam(fighter);
     fighter.ventLeft = rules.ventSeconds;
     fighter.ventCooldown = rules.ventCooldown;
     this.events.push({ type: "vent", side });
+    if (steams) {
+      this.tally.steams += 1;
+      this.events.push({ type: "steam", side });
+      this.open(rules.openAfterSteam, "steam", true);
+      this.addHeat("enemy", rules.steamHeat);
+    }
     return true;
   }
 
@@ -460,6 +828,20 @@ export class Fight {
     const fighter = this[side];
     fighter.evadeLeft = Math.max(0, fighter.evadeLeft - seconds);
     fighter.evadeCooldown = Math.max(0, fighter.evadeCooldown - seconds);
+    fighter.evadeAge += seconds;
+    fighter.tearLeft = Math.max(0, fighter.tearLeft - seconds);
+    if (fighter.openLeft > 0) {
+      fighter.openLeft = Math.max(0, fighter.openLeft - seconds);
+      if (fighter.openLeft <= 0) {
+        fighter.steadyLeft = fighter.steadySeconds ?? rules.steadySeconds;
+        this.events.push({ type: "steadied", side });
+      }
+    } else {
+      fighter.steadyLeft = Math.max(0, fighter.steadyLeft - seconds);
+    }
+    if (fighter.lastStand !== null) {
+      fighter.lastStand = Math.max(0, fighter.lastStand - seconds);
+    }
     fighter.ventCooldown = Math.max(0, fighter.ventCooldown - seconds);
     for (const [uid, left] of fighter.stuns) {
       if (left <= seconds) {
@@ -510,7 +892,7 @@ export class Fight {
       );
       if (weapon.aim !== null && canFire(fighter, weapon)) {
         weapon.aim.secondsLeft -= seconds;
-        if (!isValidTarget(weapon.aim.target)) {
+        if (!isValidTarget(this[otherSide(side)], weapon.aim.target)) {
           weapon.aim.target = "frame";
         }
         if (weapon.aim.secondsLeft <= 0) {
@@ -572,12 +954,8 @@ export class Fight {
       fighter.spares.push(outgoing);
     }
     if (kind === "weapon") {
-      const [fist, ...others] = fighter.weapons.filter(
-        (w) => w.part === null || w.part !== outgoing,
-      );
-      const next = others.findIndex((w) => w.part !== null && bySlot(w.part, incoming) > 0);
-      others.splice(next < 0 ? others.length : next, 0, createWeapon(incoming));
-      fighter.weapons = [fist!, ...others];
+      fighter.weapons = fighter.weapons.filter((w) => w.part === null || w.part !== outgoing);
+      this.addWeapon(fighter, createWeapon(incoming));
     }
     this.events.push({ type: "swapped", side, swap });
   }
@@ -611,6 +989,9 @@ export class Fight {
 
   private addHeat(side: Side, heat: number): void {
     const fighter = this[side];
+    if (fighter.lastStand !== null) {
+      return;
+    }
     fighter.heat = Math.min(rules.maxHeat, fighter.heat + heat);
     if (fighter.heat >= rules.maxHeat && !fighter.shutdown) {
       fighter.shutdown = true;
@@ -627,17 +1008,21 @@ export class Fight {
     const defenderSide = otherSide(side);
     const defender = this[defenderSide];
     // The component may have failed while the shot was in the air.
-    let target = isValidTarget(shot.target) ? shot.target : "frame";
+    let target = isValidTarget(defender, shot.target) ? shot.target : "frame";
 
     const reason = this.missReason(side, weapon, target);
     if (reason !== null) {
       this.events.push({ type: "missed", side, weapon, target, reason });
+      if (reason === "evaded") {
+        this.judgeEvade(defenderSide);
+      }
       return;
     }
 
     const strayed =
       target !== "frame" &&
       weapon.precise !== true &&
+      weapon.tears !== true &&
       this.random() < rules.strayChance;
     if (strayed) {
       target = "frame";
@@ -652,6 +1037,11 @@ export class Fight {
       (this[side].damageDealt ?? 1);
     if (defender.shutdown) {
       factor *= rules.shutdownDamageTaken;
+    } else if (defender.openLeft > 0 && target === "frame") {
+      factor *= rules.openDamageTaken;
+    }
+    if (side === "enemy" && weapon.id === punch.id) {
+      factor *= rules.enemyPunchFactor;
     }
     const base = target === "frame" ? weapon.frameDamage : weapon.partDamage;
     const armor = weapon.ignoresArmor === true ? 0 : armorOf(defender);
@@ -685,6 +1075,27 @@ export class Fight {
     }
   }
 
+  /** The first shot of an attack decides if an evade was perfect. */
+  private judgeEvade(side: Side): void {
+    const fighter = this[side];
+    if (side !== "player" || fighter.evadeJudged) {
+      return;
+    }
+    fighter.evadeJudged = true;
+    this.tally.evades += 1;
+    if (fighter.evadeAge > (fighter.perfectSeconds ?? rules.perfectSeconds)) {
+      return;
+    }
+    fighter.heat = Math.max(0, fighter.heat - rules.evadeHeat);
+    fighter.evadeCooldown = Math.min(
+      fighter.evadeCooldown,
+      (legsOf(fighter)?.evadeCooldown ?? 0) / 2,
+    );
+    this.tally.perfects += 1;
+    this.events.push({ type: "perfect", side });
+    this.open(rules.openAfterPerfect, "perfect");
+  }
+
   private missReason(
     side: Side,
     weapon: WeaponModel,
@@ -694,12 +1105,13 @@ export class Fight {
     if (defender.evadeLeft > 0) {
       return "evaded";
     }
-    const dodge = defender.shutdown ? 0 : (legsOf(defender)?.dodge ?? 0);
+    const dodge = isOpen(defender) ? 0 : (legsOf(defender)?.dodge ?? 0);
     if (this.random() < dodge * (weapon.precise === true ? 0.5 : 1)) {
       return "dodged";
     }
     if (
       target !== "frame" &&
+      weapon.tears !== true &&
       sensorsOf(this[side]) === undefined &&
       this.random() < rules.missChanceWithoutSensors
     ) {
@@ -733,15 +1145,24 @@ export class Fight {
   ): void {
     const fighter = this[side];
     if (target !== "frame") {
-      this.damagePart(side, target, damage);
+      const torn = side === "enemy" && weapon.tears === true && damage >= target.durability - 0.001;
+      const wasOpen = isOpen(fighter);
       this.knockBack(side, target);
-      if (weapon.stun !== undefined && isWorking(target)) {
+      if (torn) {
+        this.takePart(target);
+      } else {
+        this.damagePart(side, target, damage);
+        if (side === "enemy" && wasOpen) {
+          this.loosened.add(target.uid);
+        }
+      }
+      if (weapon.stun !== undefined && isValidTarget(fighter, target)) {
         fighter.stuns.set(target.uid, weapon.stun * shockFactor(fighter));
       }
     }
     if (weapon.splash !== undefined) {
       const splash = weapon.splash * (this[otherSide(side)].damageDealt ?? 1);
-      for (const part of fighter.parts) {
+      for (const part of [...fighter.parts]) {
         if (part !== target && isWorking(part)) {
           this.damagePart(side, part, splash);
         }
@@ -770,6 +1191,9 @@ export class Fight {
       weapon.aim = null;
       weapon.charge = 0.45;
       this.events.push({ type: "interrupted", side, weapon });
+      if (side === "enemy") {
+        this.open(rules.openAfterInterrupt, "interrupt");
+      }
     } else {
       weapon.charge = Math.max(0, weapon.charge - rules.chargeLostWhenHit);
     }
@@ -789,18 +1213,51 @@ export class Fight {
       }
     }
     this.events.push({ type: "destroyed", side, part });
+    if (side === "enemy") {
+      this.lostPart(part);
+    }
   }
 
-  /** If both robots are at zero SI, the player loses. */
+  /** The player gets a few seconds at zero SI to win anyway, once in each fight. */
   private updateWinner(): void {
-    if (this.player.si <= 0) {
-      this.winner = "enemy";
-    } else if (this.enemy.si <= 0) {
+    const { player, enemy } = this;
+    if (enemy.si <= 0) {
+      if (player.si <= 0) {
+        this.survive();
+      }
       this.winner = "player";
+    } else if (player.si <= 0) {
+      if (!player.hadLastStand) {
+        this.startLastStand();
+      } else if (player.lastStand === null || player.lastStand <= 0) {
+        this.winner = "enemy";
+      }
     }
     if (this.winner !== null) {
       this.events.push({ type: "ended", winner: this.winner });
     }
+  }
+
+  private startLastStand(): void {
+    const { player } = this;
+    player.hadLastStand = true;
+    player.lastStand = rules.lastStandSeconds;
+    player.heat = 0;
+    player.shutdown = false;
+    player.ventLeft = 0;
+    player.evadeCooldown = 0;
+    for (const weapon of player.weapons) {
+      weapon.charge = canUse(player, weapon) ? 1 : weapon.charge;
+    }
+    this.tally.lastStands += 1;
+    this.events.push({ type: "lastStand", side: "player" });
+  }
+
+  private survive(): void {
+    this.player.lastStand = null;
+    this.player.si = rules.lastStandSi;
+    this.tally.survivals += 1;
+    this.events.push({ type: "survived", side: "player" });
   }
 }
 

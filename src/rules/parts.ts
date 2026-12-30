@@ -45,6 +45,8 @@ export interface WeaponModel extends BaseModel {
   precise?: boolean;
   /** Seconds that a component is offline after it is hit. */
   stun?: number;
+  /** Takes hold of components: it never misses one, and tears off what it breaks. */
+  tears?: boolean;
 }
 
 export interface GeneratorModel extends BaseModel {
@@ -161,7 +163,8 @@ const weapons: Omit<WeaponModel, "kind">[] = [
     partDamage: 16,
     shots: 1,
     aimSeconds: 1.5,
-    blurb: "Tears components apart at close range.  Weak against the frame.",
+    tears: true,
+    blurb: "Cuts components off at close range, and you keep them.  Weak against the frame.",
   },
   {
     id: "lancet",
@@ -558,7 +561,8 @@ export const punch: WeaponModel = {
   partDamage: 6,
   shots: 1,
   aimSeconds: 1.2,
-  blurb: "Always available.",
+  tears: true,
+  blurb: "Always available.  Tears off the components that it breaks.",
 };
 
 export const damageTypeNames: Record<DamageType, string> = {
@@ -662,10 +666,31 @@ export function partCondition(part: Part): number {
   return part.durability / modelOf(part).durability;
 }
 
-/** True if a part still works, but a hit or two would destroy it. */
+/** Power without any generator. */
+const basePower = 4;
+
+export function powerSupply(parts: Part[]): number {
+  for (const part of parts) {
+    const model = modelOf(part);
+    if (model.kind === "generator") {
+      return model.output;
+    }
+  }
+  return basePower;
+}
+
+export function powerUsed(parts: Part[]): number {
+  return parts.reduce((sum, part) => sum + modelOf(part).power, 0);
+}
+
+export function fitsPower(parts: Part[]): boolean {
+  return powerUsed(parts) <= powerSupply(parts);
+}
+
 /** A component, or a robot, is in danger at this share of what it can take. */
 export const failingAt = 0.4;
 
+/** True if a part still works, but a hit or two would destroy it. */
 export function isFailing(part: Part): boolean {
   return isWorking(part) && partCondition(part) <= failingAt;
 }

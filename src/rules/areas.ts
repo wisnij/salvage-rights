@@ -11,6 +11,10 @@ export interface Area {
   /** What is special about fighting here, or null. */
   rule: string | null;
   conditions: FightConditions;
+  /** Multiplies the SI of the enemies. */
+  enemySi: number;
+  /** Multiplies the damage that the enemies do. */
+  enemyDamage: number;
 }
 
 export const areas: readonly Area[] = [
@@ -20,6 +24,8 @@ export const areas: readonly Area[] = [
     origin: "scrap",
     rule: null,
     conditions: calm,
+    enemySi: 1,
+    enemyDamage: 0.8,
   },
   {
     id: "foundry",
@@ -27,6 +33,8 @@ export const areas: readonly Area[] = [
     origin: "foundry",
     rule: "The air is burning hot.  Everything cools more slowly.",
     conditions: { ...calm, coolingFactor: 0.75 },
+    enemySi: 1,
+    enemyDamage: 0.9,
   },
   {
     id: "stormworks",
@@ -34,6 +42,8 @@ export const areas: readonly Area[] = [
     origin: "storm",
     rule: "Lightning strikes whichever robot is hotter.",
     conditions: { ...calm, coolingFactor: 1.1, lightningEvery: 14 },
+    enemySi: 1.05,
+    enemyDamage: 1.1,
   },
   {
     id: "port",
@@ -41,6 +51,8 @@ export const areas: readonly Area[] = [
     origin: "port",
     rule: "Dock drones slowly repair enemy components.",
     conditions: { ...calm, enemyPartRepair: 0.45 },
+    enemySi: 1.15,
+    enemyDamage: 1.3,
   },
 ];
 

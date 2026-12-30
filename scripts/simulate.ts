@@ -8,9 +8,13 @@ import { findEnemy } from "../src/rules/enemies.ts";
 import {
   canEvade,
   canFire,
+  canRush,
   canVent,
+  isOpen,
+  rushHeat,
   sensorsOf,
   Fight,
+  legsOf,
   shotHeat,
   type Random,
   type Target,
@@ -55,12 +59,18 @@ interface Skill {
   /** Chance to aim at a weapon instead of the frame. */
   aimsAtWeapons: number;
   interrupts: boolean;
+  /** Chance that an evade is timed perfectly. */
+  perfect: number;
+  /** Chance to use an opening to tear something off. */
+  tears: number;
+  /** Chance to rush a weapon, each time that nothing is ready. */
+  rushes: number;
 }
 
 const skills: Skill[] = [
-  { name: "novice", reaction: 1.3, evades: 0.15, vents: false, heatLimit: 95, aimsAtWeapons: 0.2, interrupts: false },
-  { name: "average", reaction: 0.9, evades: 0.45, vents: true, heatLimit: 85, aimsAtWeapons: 0.45, interrupts: false },
-  { name: "expert", reaction: 0.55, evades: 0.8, vents: true, heatLimit: 80, aimsAtWeapons: 0.6, interrupts: true },
+  { name: "novice", reaction: 1.3, evades: 0.15, vents: false, heatLimit: 95, aimsAtWeapons: 0.2, interrupts: false, perfect: 0.05, tears: 0.4, rushes: 0.02 },
+  { name: "average", reaction: 0.9, evades: 0.45, vents: true, heatLimit: 85, aimsAtWeapons: 0.45, interrupts: false, perfect: 0.35, tears: 0.8, rushes: 0.15 },
+  { name: "expert", reaction: 0.55, evades: 0.8, vents: true, heatLimit: 80, aimsAtWeapons: 0.6, interrupts: true, perfect: 0.75, tears: 1, rushes: 0.35 },
 ];
 
 function seeded(seed: number): Random {
@@ -80,18 +90,43 @@ function playFight(run: Run, option: FightOption, skill: Skill, random: Random):
   const pilot = new EnemyPilot(enemyHabits(run, design), random);
   const { player, enemy } = fight;
   let wait = skill.reaction;
-  const judged = new Set<object>();
+  let judged: object | null = null;
+  let evadeAt: number | null = null;
+  let opening = 0;
+  let usesOpening = false;
   while (fight.winner === null && fight.time < 400) {
     pilot.step(fight, step);
     fight.step(step);
     fight.takeEvents();
-    for (const { aim, model } of enemy.weapons) {
-      if (aim !== null && aim.secondsLeft < 0.3 && !judged.has(aim)) {
-        const damage = Math.max(model.frameDamage, model.partDamage) * model.shots;
-        judged.add(aim);
-        if (damage >= 12 && canEvade(player) && random() < skill.evades) {
-          fight.evade("player");
-        }
+    // Once for each attack, it decides whether to evade, and how well.
+    const threat = fight.threat();
+    const safe = legsOf(player)?.evadeSeconds ?? 0;
+    if (threat !== null && threat.key !== judged && threat.last <= safe) {
+      judged = threat.key;
+      evadeAt = null;
+      if (random() < skill.evades) {
+        evadeAt = random() < skill.perfect ? 0.3 : safe;
+      }
+    }
+    if (evadeAt !== null && threat !== null && threat.first <= evadeAt && canEvade(player)) {
+      fight.evade("player");
+      evadeAt = null;
+    }
+    // Once for each opening, it decides whether to tear something off.
+    const open = isOpen(enemy);
+    opening = open ? opening + step : 0;
+    if (open && opening <= step) {
+      usesOpening = random() < skill.tears;
+    }
+    if (open && usesOpening && opening >= skill.reaction * 0.7) {
+      const loose = enemy.parts.filter((part) => fight.canTear(part)).sort((a, b) => worth(b) - worth(a))[0];
+      if (fight.canTear("frame")) {
+        fight.tear("frame");
+        continue;
+      }
+      if (loose !== undefined) {
+        fight.tear(loose);
+        wait = Math.max(wait, 0.6);
       }
     }
     wait -= step;
@@ -116,16 +151,30 @@ function playFight(run: Run, option: FightOption, skill: Skill, random: Random):
       .filter((w) => canFire(player, w) && player.heat + shotHeat(player, w) < skill.heatLimit)
       .sort((a, b) => b.model.heat - a.model.heat)[0];
     if (weapon === undefined || fight.winner !== null) {
+      const next = player.weapons
+        .filter((w) => canRush(player, w) && player.heat + rushHeat(player, w) + shotHeat(player, w) < 78)
+        .sort((a, b) => b.model.frameDamage * b.model.shots - a.model.frameDamage * a.model.shots)[0];
+      if (next !== undefined && random() < skill.rushes) {
+        fight.rush("player", next);
+        wait = 0.2;
+      }
       continue;
     }
     let target: Target = "frame";
     const working = enemy.weapons.filter((w) => w.part !== null && isWorking(w.part));
     const aiming = working.find((w) => w.aim !== null);
-    const canAim = sensorsOf(player) !== undefined || weapon.model.precise === true;
+    const canAim =
+      sensorsOf(player) !== undefined || weapon.model.precise === true || weapon.model.tears === true;
     const heavy = aiming !== undefined && aiming.model.frameDamage * aiming.model.shots >= 12;
     if (skill.interrupts && canAim && heavy && aiming.part && !canEvade(player)) {
       target = aiming.part;
-    } else if (canAim && weapon.model.partDamage >= weapon.model.frameDamage && working.length > 0 && random() < skill.aimsAtWeapons) {
+    } else if (
+      canAim &&
+      !isOpen(enemy) &&
+      (weapon.model.tears === true || weapon.model.partDamage >= weapon.model.frameDamage) &&
+      working.length > 0 &&
+      random() < skill.aimsAtWeapons
+    ) {
       target = working[0]?.part ?? "frame";
     }
     fight.fire("player", weapon, target);
@@ -184,6 +233,9 @@ for (const skill of skills.filter((s) => only === undefined || s.name === only))
   const fights = [0, 0, 0, 0];
   let won = 0;
   let total = 0;
+  let fought = 0;
+  const totals: Record<string, number> = {};
+  const used: Record<string, number> = {};
   for (let i = 0; i < runs; i++) {
     const random = seeded(i * 7919 + 17);
     const run = startRun(random, difficulty.id);
@@ -209,6 +261,11 @@ for (const skill of skills.filter((s) => only === undefined || s.name === only))
         const fight = playFight(run, option, skill, random);
         seconds[area]! += fight.time;
         fights[area]! += 1;
+        fought += 1;
+        for (const [name, count] of Object.entries(fight.tally)) {
+          totals[name] = (totals[name] ?? 0) + count;
+          used[name] = (used[name] ?? 0) + (count > 0 ? 1 : 0);
+        }
         finishFight(run, option, fight, random);
         if (fight.winner !== "player") {
           deaths.set(option.enemy, (deaths.get(option.enemy) ?? 0) + 1);
@@ -227,6 +284,11 @@ for (const skill of skills.filter((s) => only === undefined || s.name === only))
     `${skill.name}, ${difficulty.id}: won ${percent(won)}, reached areas ${reached.map(percent).join(" ")}, ` +
       `seconds per fight ${seconds.map((s, a) => Math.round(s / Math.max(1, fights[a]!))).join(" ")}, ` +
       `fighting ${Math.round(total / runs / 60)} min per run`,
+  );
+  console.log(
+    `  per fight (share of fights): ${Object.keys(totals)
+      .map((name) => `${name} ${(totals[name]! / fought).toFixed(1)} (${Math.round((100 * used[name]!) / fought)}%)`)
+      .join(", ")}`,
   );
   console.log(
     `  deaths: ${[...deaths].sort((a, b) => b[1] - a[1]).map(([id, n]) => `${id} ${n}`).join(", ")}`,
