@@ -60,4 +60,4 @@ PARTICULAR PURPOSE.  See the [GNU Affero General Public License](LICENSE.md) for
 more details.
 
 The B612 font in `src/fonts/` is not part of this.  It is copyright 2012 The B612
-Project Authors, under the [SIL Open Font License](https://openfontlicense.org).
+Project Authors, under the [SIL Open Font License](src/fonts/OFL.txt).
