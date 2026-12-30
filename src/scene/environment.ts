@@ -392,6 +392,19 @@ void main() {
       .box("metal", [0.9, 13, 0.9], [-15, 6.5, -20])
       .box("metal", [0.9, 13, 0.9], [15, 6.5, -20])
       .box("accent", [32, 1, 1.3], [0, 12.6, -20]);
+    // The rail that carries the line of robots, from one shed to the other
+    works.box("metal", [56, 0.4, 0.35], [1, 8.7, -15]);
+    for (const x of [-20, -7, 7, 20]) {
+      // The posts are behind the line, so that the robots can pass.
+      works
+        .box("metal", [0.45, 9, 0.45], [x, 4.5, -16.6])
+        .box("metal", [0.35, 0.35, 2], [x, 9, -15.8]);
+    }
+    for (const x of [-26, 28]) {
+      works
+        .box("body", [5, 10, 5], [x, 5, -15])
+        .box("accent", [5.5, 0.5, 5.5], [x, 10.1, -15]);
+    }
     const palette = { body: 0x4a3c39, metal: 0x2f2826, accent: 0x9c3a22, glow: 0xff5a14 };
     this.place(works, palette);
     const ladle = this.place(
@@ -415,6 +428,7 @@ void main() {
       torso.position.set(-24 + i * 6, 5, -15);
       const hook = new Builder()
         .post("metal", 0.05, 3, [0, 2, 0])
+        .box("metal", [0.8, 0.22, 0.6], [0, 3.45, 0])
         .build(createMaterials(palette));
       torso.add(hook);
       line.add(torso);
@@ -422,6 +436,7 @@ void main() {
     this.root.add(line);
     this.animations.push((seconds) => {
       for (const torso of line.children) {
+        // It goes from the end to the start inside the sheds, where nobody sees it.
         torso.position.x += seconds * 0.7;
         if (torso.position.x > 28) {
           torso.position.x -= 54;
