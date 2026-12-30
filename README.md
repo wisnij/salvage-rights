@@ -45,3 +45,19 @@ GitHub Pages.
 
 In a fight, a keyboard also works: 1 to 9 attack a target, E evades, V vents, and
 P pauses.
+
+## License
+
+Copyright (C) 2026 Jim Wisniewski
+
+This program is free software: you can redistribute it and/or modify it under the
+terms of the GNU Affero General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+PARTICULAR PURPOSE.  See the [GNU Affero General Public License](LICENSE.md) for
+more details.
+
+The B612 font in `src/fonts/` is not part of this.  It is copyright 2012 The B612
+Project Authors, under the [SIL Open Font License](https://openfontlicense.org).
