@@ -1085,17 +1085,13 @@ dd {
   background: #d59bff;
 }
 
-.board-card {
-  padding: 10px 12px;
+.board-card .part-top {
+  gap: 3px 0;
 }
 
-.board-card .row {
-  justify-content: flex-start;
-  gap: 0;
-}
-
-.board-card .buttons {
-  margin-top: 8px;
+.board-card p {
+  width: 100%;
+  font-size: 14px;
 }
 
 .note {

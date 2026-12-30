@@ -6,7 +6,7 @@ import { findDifficulty } from "../rules/difficulty.ts";
 import { findEncounter } from "../rules/encounters.ts";
 import { findEnemy } from "../rules/enemies.ts";
 import { kindNames, modelOf, type Part } from "../rules/parts.ts";
-import { maxSi, reward, type Run, type StopOption } from "../rules/run.ts";
+import { maxSi, ownedBoards, reward, type Run, type StopOption } from "../rules/run.ts";
 import type { Point } from "../scene/stage.ts";
 import { h, svg } from "./dom.ts";
 
@@ -61,7 +61,7 @@ function progress(run: Run): HTMLElement {
 /** What a board does, and whether the player has one that goes with it. */
 function boardRow(run: Run, id: BoardId): HTMLElement {
   const board = findBoard(id);
-  const partner = partnerOf(id, run.boards);
+  const partner = partnerOf(id, ownedBoards(run));
   return h(
     "p",
     { class: "board" },

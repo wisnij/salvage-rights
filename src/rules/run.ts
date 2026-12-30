@@ -118,6 +118,8 @@ export interface Run {
   salvage: Part[];
   /** Installed control boards. */
   boards: BoardId[];
+  /** Boards in spare slots, which components use too. */
+  spareBoards: BoardId[];
   /** Boards from the last fight that the player has not dealt with yet. */
   newBoards: BoardId[];
   levels: Record<UpgradeId, number>;
@@ -167,6 +169,7 @@ export function startRun(random: Random, difficulty: DifficultyId = "normal"): R
     spares: [],
     salvage: [],
     boards: [],
+    spareBoards: [],
     newBoards: [],
     levels: noLevels(),
     options: [],
@@ -198,8 +201,13 @@ export function boardSlots(run: Run): number {
   return 2 + run.levels.socket;
 }
 
+/** How many spares fit, components and control boards together. */
 export function spareSlots(run: Run): number {
   return 2 + run.levels.rack;
+}
+
+export function sparesUsed(run: Run): number {
+  return run.spares.length + run.spareBoards.length;
 }
 
 /** The equipped parts of one kind, in the order of their slots. */
@@ -256,7 +264,7 @@ export function equip(run: Run, part: Part, replaced: Part | null): string | nul
 
 /** Moves an equipped or salvaged part to a spare slot. */
 export function stow(run: Run, part: Part): string | null {
-  if (run.spares.length >= spareSlots(run)) {
+  if (sparesUsed(run) >= spareSlots(run)) {
     return "Your spare slots are full";
   }
   if (run.parts.includes(part)) {
@@ -274,27 +282,61 @@ export function stow(run: Run, part: Part): string | null {
   return null;
 }
 
-/** Installs a board that was just found, in place of another one or in a free slot. */
+// Control boards
+
+/** All boards that the player has, installed or not. */
+export function ownedBoards(run: Run): BoardId[] {
+  return [...run.boards, ...run.spareBoards, ...run.newBoards];
+}
+
+/**
+ * Installs a new or spare board, in a free slot or in place of another one.  The
+ * board that it replaces takes its place in the list.  Returns a reason if this is
+ * not allowed.
+ */
 export function installBoard(run: Run, id: BoardId, replaced: BoardId | null): string | null {
-  if (!run.newBoards.includes(id)) {
+  const list = run.spareBoards.includes(id) ? run.spareBoards : run.newBoards;
+  const index = list.indexOf(id);
+  if (index < 0) {
     return "You do not have this board";
   }
   if (run.boards.includes(id)) {
     return "This board is already installed";
   }
-  const rest = run.boards.filter((other) => other !== replaced);
-  // A run from before the limit was lowered can have too many, and can still swap them.
-  const isSwap = rest.length < run.boards.length;
-  if (!isSwap && rest.length >= boardSlots(run)) {
+  if (replaced !== null && run.boards.includes(replaced)) {
+    run.boards = [...run.boards.filter((other) => other !== replaced), id];
+    list.splice(index, 1, replaced);
+    return null;
+  }
+  if (run.boards.length >= boardSlots(run)) {
     return "There is no free slot";
   }
-  run.boards = [...rest, id];
-  run.newBoards = run.newBoards.filter((other) => other !== id);
+  run.boards = [...run.boards, id];
+  list.splice(index, 1);
+  return null;
+}
+
+/** Moves an installed or new board to a spare slot. */
+export function stowBoard(run: Run, id: BoardId): string | null {
+  if (sparesUsed(run) >= spareSlots(run)) {
+    return "Your spare slots are full";
+  }
+  if (run.boards.includes(id)) {
+    run.boards = run.boards.filter((other) => other !== id);
+  } else {
+    run.newBoards = run.newBoards.filter((other) => other !== id);
+  }
+  run.spareBoards.push(id);
   return null;
 }
 
 export function scrapBoard(run: Run, id: BoardId): string | null {
-  run.newBoards = run.newBoards.filter((other) => other !== id);
+  // If the player somehow has two, the new one goes first.
+  const list = [run.newBoards, run.spareBoards, run.boards].find((boards) => boards.includes(id));
+  if (list === undefined) {
+    return "You do not have this board";
+  }
+  list.splice(list.indexOf(id), 1);
   gainScrap(run, boardScrap);
   return null;
 }
@@ -480,7 +522,7 @@ export function createOptions(run: Run, random: Random): StopOption[] {
 
   const firstStop = run.area === 0 && run.stop === 0;
   // The player has not dealt with the boards of the last fight yet.
-  const owned = [...run.boards, ...run.newBoards];
+  const owned = ownedBoards(run);
   const offered: BoardId[] = [];
   const takeBoards = (count: number, related: boolean): BoardId[] => {
     // The first fight has enough to learn without them.
@@ -697,6 +739,7 @@ export function parseRun(text: string | null): Run | null {
     ];
     // Runs that were saved before there were boards have none.
     run.boards ??= [];
+    run.spareBoards ??= [];
     run.newBoards ??= [];
     for (const option of run.options) {
       if (option.type === "fight") {
@@ -704,7 +747,7 @@ export function parseRun(text: string | null): Run | null {
         option.boards.forEach(findBoard); // Throws if one no longer exists.
       }
     }
-    [...run.boards, ...run.newBoards].forEach(findBoard);
+    ownedBoards(run).forEach(findBoard);
     parts.forEach(modelOf); // Throws if a component no longer exists.
     // Older runs have no slots, and used the order of the parts instead.
     parts.forEach((part) => (part.slot ??= null));

@@ -202,8 +202,9 @@ normal damage.  The simulated novice wins about 90% of runs on Easy.
 - **Control boards:** each enemy carries a board that changes a rule for the player, such
   as shots that fly back after a perfect evade.  Boards of the same family work well
   together, so a run can become a build.  The robot has two slots for them, and the
-  player can buy two more.  A board that the player does not want becomes scrap.  Each
-  boss of the first three areas has a special one.
+  player can buy two more.  Boards can also be kept as spares, in the same slots as
+  components, and changed between fights.  The rest become scrap.  Each boss of the first
+  three areas has a special one.
 - **Frame upgrades:** the player keeps one frame for the whole run, and improves
   it with scrap: more SI, armor, a third weapon mount, a second module bay,
   more slots for control boards, and more spare slots.

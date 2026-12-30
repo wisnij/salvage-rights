@@ -41,6 +41,7 @@ import {
   planEquip,
   playerSpec,
   slotsFor,
+  sparesUsed,
   spareSlots,
   startRun,
   stow,
@@ -267,7 +268,7 @@ function useWorkshop(run: Run, random: () => number): void {
     }
   }
   for (const part of [...run.salvage].sort((a, b) => worth(b) - worth(a))) {
-    if (run.spares.length < spareSlots(run) && isWorking(part)) {
+    if (sparesUsed(run) < spareSlots(run) && isWorking(part)) {
       stow(run, part);
     } else {
       breakDown(run, part);

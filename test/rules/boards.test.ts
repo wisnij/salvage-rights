@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boards, chooseBoards, findBoard, type BoardId } from "../../src/rules/boards.ts";
+import { boards, boardScrap, chooseBoards, findBoard, type BoardId } from "../../src/rules/boards.ts";
 import {
   canSteam,
   chargeRate,
@@ -14,13 +14,19 @@ import { assignSlots, createPart, punch, type Part } from "../../src/rules/parts
 import {
   boardSlots,
   buyUpgrade,
+  createOptions,
   finishFight,
   installBoard,
   leaveWorkshop,
   parseRun,
   playerSpec,
   enemySpec,
+  scrapBoard,
+  spareSlots,
+  sparesUsed,
   startRun,
+  stow,
+  stowBoard,
   upgrades,
   type FightOption,
 } from "../../src/rules/run.ts";
@@ -251,6 +257,69 @@ describe("finding boards", () => {
     expect(installBoard(run, "magnet", null)).toBe("There is no free slot");
     expect(installBoard(run, "magnet", "wornIn")).toBeNull();
     expect(run.boards).toEqual(["redline", "magnet"]);
+    // The old one can still be kept or scrapped.
+    expect(run.newBoards).toEqual(["wornIn"]);
+  });
+
+  it("can be kept as spares, in the same slots as components", () => {
+    const run = startRun(random);
+    run.boards = ["redline"];
+    run.newBoards = ["magnet", "wornIn"];
+    run.salvage = [createPart("lancet")];
+    expect(stowBoard(run, "magnet")).toBeNull();
+    expect(stow(run, run.salvage[0]!)).toBeNull();
+    expect(sparesUsed(run)).toBe(spareSlots(run));
+    expect(stowBoard(run, "wornIn")).toBe("Your spare slots are full");
+    run.salvage = [createPart("lancet")];
+    expect(stow(run, run.salvage[0]!)).toBe("Your spare slots are full");
+    expect(stowBoard(run, "redline")).toBe("Your spare slots are full");
+    expect([run.boards, run.newBoards]).toEqual([["redline"], ["wornIn"]]);
+  });
+
+  it("change places with a spare, also when the spare slots are full", () => {
+    const run = startRun(random);
+    run.boards = ["redline", "wornIn"];
+    run.spareBoards = ["magnet", "backfire"];
+    expect(installBoard(run, "magnet", "redline")).toBeNull();
+    expect(run.boards).toEqual(["wornIn", "magnet"]);
+    expect(run.spareBoards).toEqual(["redline", "backfire"]);
+  });
+
+  it("keeps spares when the player moves on, and scraps the rest", () => {
+    const run = startRun(random);
+    run.boards = ["redline", "wornIn"];
+    run.spareBoards = ["magnet"];
+    run.newBoards = ["backfire"];
+    const { scrap } = run;
+    leaveWorkshop(run);
+    expect(run.boards).toEqual(["redline", "wornIn"]);
+    expect(run.spareBoards).toEqual(["magnet"]);
+    expect(run.newBoards).toEqual([]);
+    expect(run.scrap).toBe(scrap + boardScrap);
+    expect(parseRun(JSON.stringify(run))!.spareBoards).toEqual(["magnet"]);
+  });
+
+  it("can be scrapped from every place", () => {
+    const run = startRun(random);
+    run.boards = ["redline"];
+    run.spareBoards = ["magnet"];
+    run.newBoards = ["wornIn"];
+    const { scrap } = run;
+    (["redline", "magnet", "wornIn"] as const).forEach((id) => expect(scrapBoard(run, id)).toBeNull());
+    expect([run.boards, run.spareBoards, run.newBoards]).toEqual([[], [], []]);
+    expect(run.scrap).toBe(scrap + 3 * boardScrap);
+    expect(scrapBoard(run, "redline")).toBe("You do not have this board");
+  });
+
+  it("are not offered while they are spares, and do nothing in a fight", () => {
+    const run = startRun(random);
+    run.stop = 1;
+    run.spareBoards = ["redline"];
+    for (let i = 0; i < 40; i++) {
+      const options = createOptions(run, () => i / 40);
+      expect(options.flatMap((o) => (o.type === "fight" ? o.boards : []))).not.toContain("redline");
+    }
+    expect(playerSpec(run).boards).toEqual([]);
   });
 
   it("starts with two slots, and can buy two more", () => {
@@ -282,9 +351,11 @@ describe("finding boards", () => {
     const run = JSON.parse(JSON.stringify(startRun(random)));
     delete run.boards;
     delete run.newBoards;
+    delete run.spareBoards;
     run.options.forEach((option: Partial<FightOption>) => delete option.boards);
     const restored = parseRun(JSON.stringify(run))!;
     expect(restored.boards).toEqual([]);
+    expect(restored.spareBoards).toEqual([]);
     expect((restored.options[0] as FightOption).boards).toEqual([]);
   });
 });

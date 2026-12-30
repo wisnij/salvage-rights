@@ -21,15 +21,18 @@ import {
   installBoard,
   maxSi,
   needsPartRepair,
+  ownedBoards,
   partsOfKind,
   partRepairPrice,
   planEquip,
   repairPrice,
   scrapBoard,
   scrapValue,
+  sparesUsed,
   slotsFor,
   spareSlots,
   stow,
+  stowBoard,
   upgradePrice,
   upgrades,
   type Run,
@@ -46,23 +49,13 @@ export interface WorkshopActions {
   leave(): void;
 }
 
-function boardCard(id: BoardId, ...more: (Node | false)[]): HTMLElement {
-  const board = findBoard(id);
-  return h(
-    "div",
-    { class: "part board-card" },
-    h("div", { class: "row" }, h("span", { class: `chip-icon ${board.family}` }), h("strong", {}, board.name)),
-    h("p", {}, board.effect),
-    ...more,
-  );
-}
-
 export class Workshop {
   readonly root = h("div", { class: "screen workshop" });
   private readonly run: Run;
   private readonly actions: WorkshopActions;
   private tab: "parts" | "upgrades" = "parts";
-  private open: Part | null;
+  /** The component or control board whose buttons are shown. */
+  private open: Part | BoardId | null;
   private message = "";
   private readonly list = h("div", { class: "scroll" });
 
@@ -169,8 +162,8 @@ export class Workshop {
     if (run.newBoards.length > 0) {
       sections.push(
         h("h3", {}, run.newBoards.length === 1 ? "New control board" : "New control boards"),
-        ...(run.boards.length === 0 ? [h("p", { class: "note" }, firstBoard)] : []),
-        ...run.newBoards.map((id) => this.newBoardRow(id)),
+        ...(run.boards.length + run.spareBoards.length === 0 ? [h("p", { class: "note" }, firstBoard)] : []),
+        ...run.newBoards.map((id) => this.boardRow(id, "new")),
       );
     }
     if (run.salvage.length > 0) {
@@ -188,39 +181,80 @@ export class Workshop {
         );
       }
     }
-    if (run.boards.length > 0) {
+    if (ownedBoards(run).length > 0) {
+      const empty = Math.max(0, boardSlots(run) - run.boards.length);
       sections.push(
         h("h3", {}, `Control boards, ${run.boards.length} of ${boardSlots(run)}`),
-        ...run.boards.map((id) => boardCard(id)),
+        ...run.boards.map((id) => this.boardRow(id, "installed")),
+        ...Array.from({ length: empty }, () => h("div", { class: "empty" }, "Empty board slot")),
       );
     }
     sections.push(
-      h("h3", {}, `Spares, ${run.spares.length} of ${spareSlots(run)}`),
+      h("h3", {}, `Spares, ${sparesUsed(run)} of ${spareSlots(run)}`),
       ...run.spares.map((part) => this.partRow(part, "spare")),
+      ...run.spareBoards.map((id) => this.boardRow(id, "spare")),
     );
     return sections;
   }
 
-  private newBoardRow(id: BoardId): HTMLElement {
+  /** A new board shows its buttons at once.  The others show them after a tap. */
+  private boardRow(id: BoardId, place: "new" | "installed" | "spare"): HTMLElement {
     const { run } = this;
-    const partner = partnerOf(id, run.boards);
-    const button = (text: string, action: () => string | null, strong = false) =>
-      h("button", { class: strong ? "small strong" : "small", onclick: () => this.attempt(action) }, text);
-    const free = run.boards.length < boardSlots(run);
-    return boardCard(
-      id,
-      partner !== undefined && h("p", { class: "partner" }, `Goes with ${partner.name}.`),
-      h(
-        "div",
-        { class: "buttons" },
-        ...(free
-          ? [button("Install", () => installBoard(run, id, null), true)]
-          : run.boards.map((old) =>
-              button(`Replace ${findBoard(old).name}`, () => installBoard(run, id, old)),
-            )),
-        button(`Scrap for ${boardScrap}`, () => scrapBoard(run, id)),
-      ),
+    const board = findBoard(id);
+    const partner = partnerOf(id, ownedBoards(run));
+    const open = place === "new" || this.open === id;
+    const about = [
+      h("span", { class: `chip-icon ${board.family}` }),
+      h("span", { class: "part-name" }, board.name),
+      h("span", { class: "part-kind" }, "Control board"),
+      h("p", {}, board.effect),
+    ];
+    return h(
+      "div",
+      { class: `part board-card ${open && place !== "new" ? "open" : ""}` },
+      place === "new"
+        ? h("div", { class: "part-top" }, ...about)
+        : h(
+            "button",
+            {
+              class: "part-top",
+              onclick: () => {
+                this.open = open ? null : id;
+                this.message = "";
+                this.draw();
+              },
+            },
+            ...about,
+          ),
+      open &&
+        h(
+          "div",
+          { class: "details" },
+          partner !== undefined && h("p", { class: "partner" }, `Goes with ${partner.name}.`),
+          h("div", { class: "buttons" }, ...this.boardButtons(id, place)),
+        ),
     );
+  }
+
+  private boardButtons(id: BoardId, place: "new" | "installed" | "spare"): HTMLElement[] {
+    const { run } = this;
+    const buttons: HTMLElement[] = [];
+    const add = (text: string, action: () => string | null, strong = false) =>
+      buttons.push(h("button", { class: strong ? "small strong" : "small", onclick: () => this.attempt(action) }, text));
+    if (place !== "installed") {
+      if (run.boards.length < boardSlots(run)) {
+        add("Install", () => installBoard(run, id, null), true);
+      } else {
+        for (const old of run.boards) {
+          add(`Replace ${findBoard(old).name}`, () => installBoard(run, id, old));
+        }
+      }
+    }
+    if (place !== "spare") {
+      add("Keep as spare", () => stowBoard(run, id));
+    }
+    add(`Scrap for ${boardScrap}`, () => scrapBoard(run, id));
+    return buttons;
   }
 
   private partRow(part: Part, place: "salvage" | "equipped" | "spare"): HTMLElement {
