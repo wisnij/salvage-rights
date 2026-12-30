@@ -358,7 +358,7 @@ export const enemyDesigns: EnemyDesign[] = [
     name: "Relay Nine",
     rank: "boss",
     area: 2,
-    si: 195,
+    si: 175,
     armor: 0,
     parts: ["arc", "stillwater", "hornet", "bulb", "loop", "skirt", "bubble"],
     shockTaken: 0.5,

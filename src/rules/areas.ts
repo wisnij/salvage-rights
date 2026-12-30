@@ -33,8 +33,8 @@ export const areas: readonly Area[] = [
     origin: "foundry",
     rule: "The air is burning hot.  Everything cools more slowly.",
     conditions: { ...calm, coolingFactor: 0.75 },
-    enemySi: 1,
-    enemyDamage: 0.9,
+    enemySi: 1.1,
+    enemyDamage: 1,
   },
   {
     id: "stormworks",
@@ -42,8 +42,8 @@ export const areas: readonly Area[] = [
     origin: "storm",
     rule: "Lightning strikes whichever robot is hotter.",
     conditions: { ...calm, coolingFactor: 1.1, lightningEvery: 14 },
-    enemySi: 1.05,
-    enemyDamage: 1.1,
+    enemySi: 1.25,
+    enemyDamage: 1.3,
   },
   {
     id: "port",
@@ -51,8 +51,8 @@ export const areas: readonly Area[] = [
     origin: "port",
     rule: "Dock drones slowly repair enemy components.",
     conditions: { ...calm, enemyPartRepair: 0.45 },
-    enemySi: 1.15,
-    enemyDamage: 1.3,
+    enemySi: 1.4,
+    enemyDamage: 1.55,
   },
 ];
 

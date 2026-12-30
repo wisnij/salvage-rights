@@ -71,12 +71,19 @@ interface Skill {
   rushes: number;
   /** Chance to know the answer to a trick. */
   answers: number;
+  /** A player who only ever does one thing.  These should lose more than an average one. */
+  only?: "frame" | "rush" | "interrupt" | "evade";
 }
 
 const skills: Skill[] = [
   { name: "novice", reaction: 1.3, evades: 0.15, vents: false, heatLimit: 95, aimsAtWeapons: 0.2, interrupts: false, perfect: 0.05, tears: 0.4, rushes: 0.1, answers: 0.15 },
   { name: "average", reaction: 0.9, evades: 0.45, vents: true, heatLimit: 85, aimsAtWeapons: 0.45, interrupts: false, perfect: 0.35, tears: 0.8, rushes: 0.4, answers: 0.5 },
   { name: "expert", reaction: 0.55, evades: 0.8, vents: true, heatLimit: 80, aimsAtWeapons: 0.6, interrupts: true, perfect: 0.75, tears: 1, rushes: 0.7, answers: 0.85 },
+  // Only used if they are named.
+  { name: "frame", reaction: 0.9, evades: 0.45, vents: true, heatLimit: 85, aimsAtWeapons: 0.45, interrupts: false, perfect: 0.35, tears: 0.8, rushes: 0.4, answers: 0.5, only: "frame" },
+  { name: "rush", reaction: 0.9, evades: 0.45, vents: true, heatLimit: 85, aimsAtWeapons: 0.45, interrupts: false, perfect: 0.35, tears: 0.8, rushes: 0.4, answers: 0.5, only: "rush" },
+  { name: "interrupt", reaction: 0.9, evades: 0.45, vents: true, heatLimit: 85, aimsAtWeapons: 0.45, interrupts: false, perfect: 0.35, tears: 0.8, rushes: 0.4, answers: 0.5, only: "interrupt" },
+  { name: "evade", reaction: 0.9, evades: 0.45, vents: true, heatLimit: 85, aimsAtWeapons: 0.45, interrupts: false, perfect: 0.35, tears: 0.8, rushes: 0.4, answers: 0.5, only: "evade" },
 ];
 
 function seeded(seed: number): Random {
@@ -110,7 +117,7 @@ function playFight(run: Run, option: FightOption, skill: Skill, random: Random):
     // Once for each attack, it decides whether to evade, and how well.
     const threat = fight.threat();
     const safe = legsOf(player)?.evadeSeconds ?? 0;
-    if (threat !== null && threat.key !== judged && threat.evadable && threat.last <= safe) {
+    if (skill.only !== "frame" && threat !== null && threat.key !== judged && threat.evadable && threat.last <= safe) {
       judged = threat.key;
       evadeAt = null;
       if (random() < skill.evades) {
@@ -138,7 +145,10 @@ function playFight(run: Run, option: FightOption, skill: Skill, random: Random):
     if (open && opening <= step) {
       usesOpening = random() < skill.tears;
     }
-    if (open && usesOpening && opening >= skill.reaction * 0.7) {
+    if (skill.only === "evade") {
+      continue;
+    }
+    if (open && usesOpening && skill.only !== "frame" && opening >= skill.reaction * 0.7) {
       const loose = enemy.parts.filter((part) => fight.canTear(part)).sort((a, b) => worth(b) - worth(a))[0];
       if (fight.canTear("frame")) {
         fight.tear("frame");
@@ -183,7 +193,7 @@ function playFight(run: Run, option: FightOption, skill: Skill, random: Random):
       // Once for each time that a weapon charges.
       if (next !== undefined && !considered.has(next)) {
         considered.add(next);
-        if (random() < skill.rushes) {
+        if (skill.only === "rush" || random() < skill.rushes) {
           fight.rush("player", next);
           wait = 0.2;
         }
@@ -207,7 +217,14 @@ function playFight(run: Run, option: FightOption, skill: Skill, random: Random):
     ) {
       target = working[0]?.part ?? "frame";
     }
-    if (answers && locked?.part) {
+    if (skill.only === "frame") {
+      target = "frame";
+    } else if (skill.only === "interrupt" && canAim) {
+      target = aiming?.part ?? "frame";
+      if (aiming === undefined && !isOpen(enemy)) {
+        continue; // It waits until the enemy aims.
+      }
+    } else if (answers && locked?.part) {
       target = locked.part;
     } else if (answers && fight.trick?.id === "overload" && overloaded !== undefined) {
       target = overloaded;
@@ -271,7 +288,7 @@ const only = process.argv[3];
 const difficulty = findDifficulty(process.argv[4] ?? "normal");
 /** Boards to start with, separated by commas, to measure one build. */
 const startingBoards = (process.argv[5] ?? "").split(",").filter(Boolean).map((id) => findBoard(id).id);
-for (const skill of skills.filter((s) => only === undefined || s.name === only)) {
+for (const skill of skills.filter((s) => (only === undefined ? s.only === undefined : s.name === only))) {
   const deaths = new Map<string, number>();
   const reached = [0, 0, 0, 0];
   const seconds = [0, 0, 0, 0];

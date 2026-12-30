@@ -77,6 +77,8 @@ interface Battle {
   /** The weapon that the player picked, if it has not fired yet. */
   picked: Weapon | null;
   paused: boolean;
+  /** What the number keys attack.  It stays the same when parts are lost. */
+  keyTargets: Target[];
   /** The attack that the sound has announced already. */
   cued: object | null;
   /** Seconds that the player waited while a weapon could be rushed. */
@@ -495,6 +497,7 @@ class Game {
       ready: [],
       picked: null,
       paused: false,
+      keyTargets: ["frame", ...fight.enemy.parts],
       cued: null,
       idle: 0,
       heartbeat: 0,
@@ -550,6 +553,20 @@ class Game {
     }
   }
 
+  /** Rushes the weapon that is closest to being ready. */
+  private rushNext(): void {
+    const { battle } = this;
+    if (this.isFighting(battle)) {
+      const { player } = battle.fight;
+      const next = player.weapons
+        .filter((weapon) => canRush(player, weapon))
+        .sort((a, b) => b.charge - a.charge)[0];
+      if (next !== undefined) {
+        this.pickWeapon(next);
+      }
+    }
+  }
+
   private evade(): void {
     if (this.isFighting(this.battle)) {
       this.battle.fight.evade("player");
@@ -589,9 +606,13 @@ class Game {
       this.evade();
     } else if (event.key === "v") {
       this.vent();
+    } else if (event.key === "r") {
+      this.rushNext();
     } else if (/^[1-9]$/.test(event.key)) {
-      const target = [undefined, ...battle.fight.enemy.parts][Number(event.key) - 1];
-      this.shoot(target ?? "frame");
+      const target = battle.keyTargets[Number(event.key) - 1];
+      if (target !== undefined) {
+        this.shoot(target);
+      }
     }
   }
 

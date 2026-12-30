@@ -30,23 +30,26 @@ tested and simulated on their own.
 Combat is semi-real-time.  Weapons charge on timers.  When one is ready, the
 player taps part of the enemy to fire it.
 
+A fight has a rhythm: the enemy attacks, a good answer puts it off balance, and the
+player uses the opening to do damage or to tear something off.
+
 ### Structural integrity and components
 
 Structural integrity (SI) is the robot's overall health.  A robot is defeated
-when its SI reaches zero.  Each component has its own durability.
+when its SI reaches zero, apart from the last stand below.  Each component has its own durability.
 
 - **Frame hits:** deal heavy SI damage, but do not harm components.
 - **Component hits:** damage the component, and deal a small amount of SI damage.
 - **Component loss:** a component with zero durability is destroyed for good.
 
-| Component | What it does | Effect when lost |
-|---|---|---|
-| Weapon | Attacks on a timer | That attack is gone |
-| Generator | Sets the power cap | Weapons charge more slowly |
-| Radiator | Removes heat | Heat builds up faster, and venting is weak |
-| Legs | Allow dodging and evading | No dodging or evading |
-| Sensors | Improve accuracy against components | Many shots at components miss |
-| Module | A special ability, such as a shield | The ability is gone |
+| Component | What it does | Effect when the player loses it | Effect when an enemy loses it |
+|---|---|---|---|
+| Weapon | Attacks on a timer | That attack is gone | The same |
+| Generator | Sets the power cap | Weapons charge more slowly | All its weapons also lose their charge |
+| Radiator | Removes heat | Heat builds up faster, and venting is weak | It also heats up at once |
+| Legs | Allow dodging and evading | No dodging or evading | It also falls, which opens it |
+| Sensors | Improve accuracy against components | Many shots at components miss | It also aims more slowly |
+| Module | A special ability, such as a shield | The ability is gone | The same |
 
 The player always has a punch, which cannot be destroyed.  Enemies have one too.
 
@@ -55,7 +58,8 @@ The player always has a punch, which cannot be destroyed.  Enemies have one too.
 - **Enemies aim before they fire.**  The player sees which weapon is aiming, what
   it is aimed at, and how long is left.
 - **Evade:** for a moment, every shot misses the robot.  It adds heat and needs
-  working legs.  Good timing against a big shot is worth a lot.
+  working legs.  A ring closes on the place that will be hit, and the button turns
+  yellow when an evade is safe.
 - **Interrupt:** hitting a weapon knocks back its charge.  If the weapon was
   aiming, the shot is canceled.
 - **Vent:** quickly removes heat, but weapons do not charge while venting.
@@ -63,6 +67,68 @@ The player always has a punch, which cannot be destroyed.  Enemies have one too.
   until the swap finishes, and a new weapon arrives uncharged.  Swapping out a
   component that is nearly destroyed can save it for a later repair, but it can
   still be hit until the swap finishes.
+
+### Openings
+
+An enemy that is **open** cannot act, and hits on its frame do half again as much
+damage.  The player is never opened.  These things open an enemy:
+
+- **A perfect evade**, in the last moment before the hit.  The button turns white.  It
+  also gives back the heat of the evade and half of its cooldown.
+- **An interrupt** of a weapon that is aiming, for a shorter time.
+- **The loss of its legs.**
+- **Steam:** venting while very hot.
+- **The answer to its trick.**
+
+After a perfect evade or an interrupt has opened it, an enemy keeps its balance for a
+few seconds, so the player cannot hold it open all the time.  The other causes always
+work.
+
+### Tearing off components
+
+- **From an open enemy**, one tap tears off a component that is loose.  It is loose at
+  half durability or less, or if it was hit during an opening.
+- **The fist and the saw** tear off a component instead of destroying it, at any time.
+
+A weapon goes into an empty slot, fully charged.  If there is none, the player holds it
+in place of the fist for two or three shots.  Other components help at once: a
+generator readies all weapons, a radiator removes all heat, legs ready the evade, and a
+module repairs some SI.  After a win, everything that was torn off is salvage.  The
+price is that a torn component is usually worn, while one that was never hit is as good
+as new.
+
+An open enemy that is nearly defeated can be finished off with one tap on its frame.
+
+### Rush
+
+A weapon that is at least half charged can be made ready at once.  This costs heat, and
+less if it is nearly charged.  It lets the player use a short opening, and makes heat a
+choice instead of only a limit.
+
+### Tricks
+
+Every enemy except the simplest has one trick, and each trick has an answer.
+
+| Trick | What happens | Answer |
+|---|---|---|
+| Locked shot | A heavy shot that cannot be evaded | Hit the weapon |
+| Flurry | Three attacks in a row | Evade each one |
+| Overload | When nearly defeated, its generator blows up | Hit the generator, then tear it off and throw it back |
+| Playing dead | It collapses, and gets up with charged weapons | Hit it |
+
+Each boss has an event instead:
+
+- **The Hoarder** takes a weapon and uses it.  The player can evade, or tear it back.
+- **Crucible** pours molten metal.  Hits on its frame heat it until it chokes.
+- **Relay Nine** calls a storm that strikes the hotter robot.
+- **Berth Zero** is a copy of the player's robot, with the same components, and evades
+  and aims as often as the player did.  It gets up once after it is defeated.
+
+### Last stand
+
+Once in each fight, a player at zero SI gets six more seconds, with no heat and fast
+weapons.  If the enemy is defeated in this time, the player goes on with 10 SI.  If both
+robots reach zero together, the player wins in the same way.
 
 ### Heat
 
@@ -90,7 +156,7 @@ limit change color.
 A run passes through four areas.  Each area has several stops and ends with a
 boss.  At each stop, the player picks one of three options: normal enemies, a
 tougher enemy with better parts, or an encounter.  They can see an enemy's
-components before choosing.  After a loss, the player starts over.  Nothing
+components and its control board before choosing.  After a loss, the player starts over.  Nothing
 carries over between runs.  Progress is saved between stops, so leaving a fight
 starts that stop again.
 
@@ -105,11 +171,12 @@ starts that stop again.
 
 The player picks Easy, Normal, or Hard at the start of a run, and it stays the same
 until the run ends.  Normal is the reference for all numbers.  Difficulty changes
-the enemies: their SI, the damage they deal, how long they aim before they fire,
-and how long they wait between attacks.  Hard also hides the hint about how to
-defeat each enemy.  The player's robot, the parts, and the prices do not change.
+the enemies: their SI, the damage they deal, how long they aim before they fire, how
+long they wait between attacks and tricks, and how long they keep their balance.  It
+also changes how exact a perfect evade must be.  Hard also hides the hint about how to
+defeat each enemy.  The parts and the prices do not change.
 
-Easy should let a new player finish a run, so enemies deal only 60% of their normal
+Easy should let a new player finish a run, so enemies deal only half of their normal
 damage.  The simulated novice wins about 90% of runs on Easy.
 
 ## Between fights
@@ -130,6 +197,11 @@ damage.  The simulated novice wins about 90% of runs on Easy.
 - **Slots:** each component stays in its own slot, such as one hand.  A change to
   one slot does not move the components in the others.  A new component goes into
   the slot of the one that it replaces, or into the first empty slot.
+- **Control boards:** each enemy carries a board that changes a rule for the player, such
+  as shots that fly back after a perfect evade.  Boards of the same family work well
+  together, so a run can become a build.  The robot has three slots for them, and one
+  more after each boss.  A board that the player does not want becomes scrap.  Each boss
+  of the first three areas has a special one.
 - **Frame upgrades:** the player keeps one frame for the whole run, and improves
   it with scrap: more SI, armor, a third weapon mount, a second module bay, and
   another spare slot.

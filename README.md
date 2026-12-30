@@ -45,8 +45,8 @@ GitHub Pages.
 - `public/licenses.txt`: the licenses of three.js and the font, which the About
   window links to.  Update it when these change.
 
-In a fight, a keyboard also works: 1 to 9 attack a target, E evades, V vents, and
-P pauses.
+In a fight, a keyboard also works: 1 to 9 attack a target or tear it off, E evades,
+V vents, R rushes a weapon, and P pauses.
 
 ## License
 
