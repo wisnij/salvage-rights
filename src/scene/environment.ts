@@ -342,14 +342,15 @@ void main() {
     wreck.rotation.y = 0.6;
     this.chimneySmoke(-14, 3, -22, 0x3c3431);
 
-    // Ribs of something much larger
+    // Ribs of something much larger.  Both ends of each one are in the ground.
     const ribs = new Builder();
+    const buried = 0.2;
     for (let i = 0; i < 6; i++) {
       ribs.add(
         "metal",
-        new THREE.TorusGeometry(9 - i * 0.7, 0.42, 6, 16, Math.PI * (0.75 - i * 0.05)),
+        new THREE.TorusGeometry(9 - i * 0.7, 0.42, 6, 20, Math.PI + 2 * buried),
         [16 + i * 1.5, -0.5, -30 - i * 4.5],
-        [0, 0.35, 0.35],
+        [0, 0.35, -buried],
       );
     }
     for (let i = 0; i < 7; i++) {
