@@ -1,6 +1,6 @@
 // The version of the game.  CLAUDE.md explains when and how to change it.
 
 /** MAJOR.MINOR */
-export const version = "2.3";
+export const version = "2.4";
 /** When this version was released. */
-export const releaseDate = "December 30, 2026";
+export const releaseDate = "December 31, 2026";

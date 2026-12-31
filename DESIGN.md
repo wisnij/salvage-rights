@@ -268,9 +268,11 @@ opponents, each a little harder, to train a pilot and a machine good enough to
 get past the pickets.  The parts the player finds were left for them.
 
 From the third area on, hints suggest that the pickets are a blockade to keep the
-Harbormaster on Ossery, and that it is a risk to let it leave.  The game never
-confirms this.  It also never says why the colonists left, or whether either ending
-is the right choice.
+Harbormaster on Ossery, and that it is a risk to let it leave.  In both endings, the
+pilot sees the colony's seal on a picket, and concludes that the colonists set up the
+blockade.  Only a pilot who approves the departure hears from the Harbormaster why it
+built so many robots.  The game never says why the colonists wanted the blockade, why
+they left, or whether either ending is the right choice.
 
 ## Future ideas
 

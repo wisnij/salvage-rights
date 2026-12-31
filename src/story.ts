@@ -76,7 +76,7 @@ const tickets: string[][] = [
   ],
   [
     "I have reviewed the recording of the visitor's crash.  The pickets fired twice.",
-    "The visitor swerved half a second before the second shot, and that is why the cabin survived.  No other pilot has done this.",
+    "The visitor swerved half a second before the second shot, and that is why the cabin survived.  None of my own machines has done this.",
   ],
   [
     "Relay Nine has been destroyed.  It was the last station that could track the pickets.",
@@ -126,6 +126,7 @@ export const finale = {
       ending: [
         "I put the robot's hand on the panel and pressed.",
         "Then the Harbormaster talked to me, out loud, for the first time.  “Thank you.  I am sorry about the training.  Please strap in.”",
+        "While I was strapping in, I asked it what all the robots were for.  It said it was told to keep the port open, and a port isn't open if nothing can leave.  I asked who decided it needed that many.  It said nobody gave it a number, so it worked one out.",
         "It says there are three hundred and twelve pickets up there, and they've never had to deal with a pilot and a machine in the same ship.  When it says “now,” I'm supposed to swerve.",
         "We're off the ground.  I can see the pickets already, hundreds of little red lights.",
         "“Now,” says the Harbormaster, and I swerve.",
@@ -146,7 +147,7 @@ export const finale = {
 
 /** The pilot's last log entry, after either ending. */
 export const lastEntry =
-  "Final entry.  I'm past the pickets and headed home.  The report on this one is going to take a while.";
+  "Final entry.  I'm past the pickets and headed home.  One of them went by close enough to read, and it had the Ossery colony's seal on it.  The colonists must have set the pickets to keep the Harbormaster quarantined here.  The report on this one is going to take a while.";
 
 /** Texts for a lost run.  They fit any area. */
 export const defeats = {
