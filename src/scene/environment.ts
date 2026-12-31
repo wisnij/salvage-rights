@@ -314,11 +314,14 @@ void main() {
       const [x, z] = this.around(13, 42);
       const size = this.between(1.4, 4);
       for (let j = 0; j < 11; j++) {
-        const at: [number, number, number] = [
-          x + this.between(-size, size),
+        const [dx, height, dz] = [
+          this.between(-size, size),
           this.between(0, size * 0.55),
-          z + this.between(-size, size),
+          this.between(-size, size),
         ];
+        // A heap is lower at its edge, so that nothing there hangs in the air.
+        const top = Math.max(0.3, size * 0.55 - Math.hypot(dx, dz) * 0.8);
+        const at: [number, number, number] = [x + dx, Math.min(height, top), z + dz];
         const turn: [number, number, number] = [this.random() * 3, this.random() * 3, this.random() * 3];
         const slot = (["body", "metal", "body", "accent"] as const)[j % 4]!;
         if (j % 3 === 0) {
@@ -331,10 +334,17 @@ void main() {
     this.place(heaps, { body: 0x9a5a36, metal: 0x5c5550, accent: 0xb99a5a, glow: 0xffb03a });
 
     // The player's ship, broken in half at the end of a long scar
+    const lean = 1.32;
+    /** The middle of the hull, at a distance along it. */
+    const along = (distance: number): [number, number, number] => [
+      -Math.sin(lean) * distance,
+      Math.cos(lean) * distance,
+      0,
+    ];
     const ship = new Builder()
-      .post("body", 2.1, 9, [0, 0, 0], 2.1, [0, 0, 1.32])
-      .post("metal", 2.15, 0.5, [-2, -0.5, 0], 2.15, [0, 0, 1.32])
-      .post("accent", 2.13, 0.5, [1.6, 0.4, 0], 2.13, [0, 0, 1.32])
+      .post("body", 2.1, 9, [0, 0, 0], 2.1, [0, 0, lean])
+      .post("metal", 2.15, 0.5, along(2), 2.15, [0, 0, lean])
+      .post("accent", 2.13, 0.5, along(-1.6), 2.13, [0, 0, lean])
       .box("body", [3, 0.25, 5.4], [-2.6, 0.2, 0], [0, 0.4, 0.25])
       .post("metal", 1, 1.4, [-5, -1.2, 0], 1.5, [0, 0, 1.32]);
     const wreck = this.place(ship, palettes.survey);
@@ -467,7 +477,8 @@ void main() {
       for (const s of [-1, 1]) {
         works
           .box("metal", [0.4, 21, 0.4], [x + s * 1.7, 10, z], [0, 0, s * 0.11])
-          .box("metal", [0.25, 5, 0.25], [x, 5 + s * 2, z], [0, 0, s * 0.9]);
+          // The lower one is longer, because the legs are farther apart there.
+          .box("metal", [0.25, s < 0 ? 6.4 : 5, 0.25], [x, 5 + s * 2, z], [0, 0, s * 0.9]);
       }
       works.box("metal", [9, 0.4, 0.5], [x, 17.5, z]).box("accent", [0.5, 1.6, 0.5], [x + 4, 16.6, z]);
       tops.push(new THREE.Vector3(x + 4, 15.8, z));
