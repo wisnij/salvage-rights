@@ -335,10 +335,8 @@ function simulate(
       );
       const option = choices[Math.floor(random() * choices.length)] ?? run.options[0]!;
       if (option.type === "encounter") {
-        const choice = findEncounter(option.encounter).choices[0]!;
-        if (choice.cost !== undefined && choice.cost <= run.scrap) {
-          run.scrap -= choice.cost;
-        }
+        const choice = findEncounter(option.encounter).choices.find((c) => (c.cost ?? 0) <= run.scrap)!;
+        run.scrap -= choice.cost ?? 0;
         const outcome = choice.apply(run, random);
         finishEncounter(run, option.encounter, random, outcome.stops);
       } else {
