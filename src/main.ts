@@ -429,8 +429,8 @@ class Game {
         "Menu",
         [`Your run is saved.  Difficulty: ${findDifficulty(this.currentRun().difficulty).name}.`],
         [
-          h("button", { class: "primary", onclick: () => this.closeOverlay() }, "Go on"),
           this.soundButton(),
+          this.aboutButton(() => this.showMenu()),
           h(
             "button",
             {
@@ -442,7 +442,7 @@ class Game {
             },
             "Back to title",
           ),
-          this.aboutButton(() => this.showMenu()),
+          h("button", { class: "primary", onclick: () => this.closeOverlay() }, "Back to game"),
         ],
       ),
     );
