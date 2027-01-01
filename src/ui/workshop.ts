@@ -150,7 +150,7 @@ export class Workshop {
         h(
           "button",
           { class: "primary", onclick: this.actions.leave },
-          leftover > 0 ? `Scrap the rest for ${leftover}, and go` : "Move on",
+          leftover > 0 ? `Scrap the rest for ${leftover}, and go` : "Exit workshop",
         ),
       ),
     );

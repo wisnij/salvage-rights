@@ -13,6 +13,9 @@ defeat.
 - **Rising difficulty:** fights start easy and get harder over time.
 - **No grinding:** upgrades are the parts that an enemy visibly has, not random
   drops.  Every choice moves the run forward, so there is nothing to farm.
+- **Fair results:** wins and losses should reflect the player's skill and choices.
+  Chance plays a part in each fight, but a player who loses should not feel that bad
+  luck decided it.
 - **No arithmetic:** the interface shows what an action will do.  The player
   should not have to work it out in the middle of a fight.
 
@@ -205,8 +208,20 @@ Normal than one who varies.
 `npm run targets` checks all of this.  Run it after each change to the balance.
 Other combinations of player and difficulty are useful to compare, but have no targets.
 
-**Timing limits:** the simulated players do not need time to react, so they do not show
-when the game becomes too fast for a person.  These limits apply to every difficulty:
+**The simulated players** differ mainly in what they know.  Each run has a new person, who
+has or has not learned each lesson, such as that a loose component only comes off an enemy
+that is off balance.  A person without a lesson does what a new player would believe to be
+right.  How fast and how reliably they react is separate from that.  They only use what is
+on the screen, or what a person could remember.  `scripts/people.ts` has all the numbers.
+
+Most of these numbers are estimates.  Only a few come from a real player, and only from
+one, in a run on Normal and a run on Hard.  So a missed target can mean that the players
+are wrong, and not the balance.  Do not change the players only to meet a target.  The
+debug log records real players, and `npm run compare` shows the differences.  The README
+explains both.
+
+**Timing limits:** the reaction times of the simulated players are estimates too, so they
+do not prove that a person can keep up.  These limits apply to every difficulty:
 
 - A shot is announced at least 1 second before it hits.
 - The window for a perfect evade is at least 0.4 seconds.

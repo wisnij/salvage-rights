@@ -214,8 +214,11 @@ export function dialog(heading: string, body: (Node | string)[], buttons: HTMLEl
   return root;
 }
 
-/** Shows which version of the game this is, and where it comes from. */
-export function aboutDialog(onClose: () => void): HTMLElement {
+/**
+ * Shows which version of the game this is, and where it comes from.  `onDebugLog` saves the
+ * debug log as a file.
+ */
+export function aboutDialog(onClose: () => void, onDebugLog: () => void): HTMLElement {
   // The links open a new tab, so that the game stays open.
   const link = (text: string, href: string): HTMLElement => {
     const a = h("a", { class: "secondary" }, text);
@@ -230,6 +233,7 @@ export function aboutDialog(onClose: () => void): HTMLElement {
     [
       link("Source code on GitHub", repository),
       link("Licenses", "licenses.txt"),
+      h("button", { class: "secondary", onclick: onDebugLog }, "Save debug log"),
       h("button", { class: "primary", onclick: onClose }, "Close"),
     ],
   );

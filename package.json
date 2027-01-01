@@ -8,6 +8,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "simulate": "node scripts/simulate.ts",
+    "compare": "node scripts/compare.ts",
     "targets": "node scripts/targets.mjs",
     "header": "node scripts/header/render.mjs",
     "check": "tsc -p ."

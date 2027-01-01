@@ -1,4 +1,4 @@
-// The simulated players do not need time to react, so these tests protect people.
+// The reaction times of the simulated players are estimates, so these tests protect people.
 
 import { describe, expect, it } from "vitest";
 import { calm, Fight, flightTime } from "../../src/rules/fight.ts";

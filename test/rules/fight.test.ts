@@ -346,4 +346,21 @@ describe("components", () => {
     shoot(fight, "player", "rattler", "frame");
     expect(fight.enemy.si).toBeLessThan(100);
   });
+
+  it("the Lancet hits the chosen component without sensors, unless the target evades", () => {
+    const shots = (id: string, isEvading = false) => {
+      // The lowest roll: anything that can miss by chance does.
+      const fight = newFight(spec([id]), spec(["drum"]), () => 0);
+      const drum = partOf(fight, "enemy", "drum");
+      const { durability } = drum;
+      if (isEvading) {
+        fight.enemy.evadeLeft = 10;
+      }
+      shoot(fight, "player", id, drum);
+      return drum.durability < durability;
+    };
+    expect(shots("lancet")).toBe(true);
+    expect(shots("lancet", true)).toBe(false);
+    expect(shots("needle")).toBe(false);
+  });
 });

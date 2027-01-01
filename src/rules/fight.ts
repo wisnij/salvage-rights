@@ -1660,6 +1660,7 @@ export class Fight {
     if (
       target !== "frame" &&
       weapon.tears !== true &&
+      weapon.needsNoSensors !== true &&
       sensorsOf(this[side]) === undefined &&
       this.random() < rules.missChanceWithoutSensors
     ) {

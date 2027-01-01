@@ -1,6 +1,7 @@
 // Runs the game: moves between screens, and drives fights in real time.
 
 import { Sound } from "./audio.ts";
+import { downloadDebugLog, type FightRecord, recordFight, saveBeforeLog, saveFight } from "./debugLog.ts";
 import { areaAt, stopsPerArea } from "./rules/areas.ts";
 import { findBoard, type BoardId } from "./rules/boards.ts";
 import { findEnemy } from "./rules/enemies.ts";
@@ -72,6 +73,8 @@ function find<T extends HTMLElement>(id: string, type: new () => T): T {
 interface Battle {
   option: FightOption;
   fight: Fight;
+  /** What the player does, for the debug log. */
+  record: FightRecord;
   pilot: EnemyPilot;
   hud: FightHud;
   /** Charged weapons, in the order they became ready. */
@@ -219,7 +222,8 @@ class Game {
   private showOverlay(node: HTMLElement): void {
     this.overlay.replaceChildren(node);
     this.ui.inert = true;
-    node.querySelector("button")?.focus({ preventScroll: true });
+    const main = node.querySelector<HTMLElement>("button.primary") ?? node.querySelector("button");
+    main?.focus({ preventScroll: true });
   }
 
   private closeOverlay(): void {
@@ -255,7 +259,7 @@ class Game {
     if (this.run === null) {
       localStorage.removeItem(saveKey);
     } else {
-      localStorage.setItem(saveKey, JSON.stringify(this.run));
+      saveBeforeLog(saveKey, JSON.stringify(this.run));
     }
   }
 
@@ -273,7 +277,7 @@ class Game {
         onContinue: () => this.resumeRun(),
         onNew: () => this.showDifficulties(),
         onSound: () => this.sound.toggle(),
-        onAbout: () => this.showOverlay(aboutDialog(() => this.closeOverlay())),
+        onAbout: () => this.showAbout(() => this.closeOverlay()),
       }),
     );
   }
@@ -423,8 +427,8 @@ class Game {
         "Menu",
         [`Your run is saved.  Difficulty: ${findDifficulty(this.currentRun().difficulty).name}.`],
         [
-          h("button", { class: "primary", onclick: () => this.closeOverlay() }, "Go on"),
           this.soundButton(),
+          this.aboutButton(() => this.showMenu()),
           h(
             "button",
             {
@@ -436,17 +440,21 @@ class Game {
             },
             "Back to title",
           ),
-          this.aboutButton(() => this.showMenu()),
+          h("button", { class: "primary", onclick: () => this.closeOverlay() }, "Back to game"),
         ],
       ),
     );
+  }
+
+  private showAbout(onClose: () => void): void {
+    this.showOverlay(aboutDialog(onClose, downloadDebugLog));
   }
 
   /** Opens the About dialog in place of another dialog, which `onClose` shows again. */
   private aboutButton(onClose: () => void): HTMLButtonElement {
     return h(
       "button",
-      { class: "secondary", onclick: () => this.showOverlay(aboutDialog(onClose)) },
+      { class: "secondary", onclick: () => this.showAbout(onClose) },
       "About",
     );
   }
@@ -495,6 +503,7 @@ class Game {
       Math.random,
       areaAt(run.area).conditions,
     );
+    const record = recordFight(fight, run, option);
     this.stage.setEnemy(design, fight.enemy.parts);
     this.stage.setShot("fight");
     const hud = new FightHud(
@@ -513,6 +522,7 @@ class Game {
     this.battle = {
       option,
       fight,
+      record,
       pilot: new EnemyPilot(enemyHabits(run, design), Math.random),
       hud,
       ready: [],
@@ -651,14 +661,14 @@ class Game {
       return;
     }
     battle.paused = true;
-    this.showPaused();
+    this.showPaused(battle);
   }
 
-  private showPaused(): void {
+  private showPaused(battle: Battle): void {
     this.showOverlay(
       dialog("Paused", boardList(this.currentRun().boards), [
-        h("button", { class: "primary", onclick: () => this.resumeFight() }, "Resume"),
         this.soundButton(),
+        this.aboutButton(() => this.showPaused(battle)),
         h(
           "button",
           {
@@ -666,12 +676,13 @@ class Game {
             onclick: () => {
               // The damage from this fight is not saved, so the run can continue.
               this.closeOverlay();
+              saveFight(battle.record);
               this.showTitle();
             },
           },
           "Leave the fight",
         ),
-        this.aboutButton(() => this.showPaused()),
+        h("button", { class: "primary", onclick: () => this.resumeFight() }, "Resume"),
       ]),
     );
   }
@@ -957,6 +968,7 @@ class Game {
     const index = run.area * stopsPerArea + run.stop;
     const { area } = run;
     const enemy = findEnemy(battle.option.enemy);
+    saveFight(battle.record);
     finishFight(run, battle.option, battle.fight, Math.random);
     this.battle = null;
     // The player may still be tapping, so the next screen ignores taps at first.

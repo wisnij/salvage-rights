@@ -21,9 +21,11 @@ Requires Node.js 22.18 or later.
 - `npm test`: run the tests.
 - `npm run simulate`: play many runs with simulated players of three skill
   levels, to check the balance.  Add `-- 500 expert hard` to choose the number of
-  runs, the skill, and the difficulty.
+  runs, the skill, and the difficulty.  `scripts/people.ts` describes the players.
 - `npm run targets`: check the balance targets in `DESIGN.md`.  This uses almost all
   processor cores, for about a minute on a fast computer.
+- `npm run compare -- <file>`: compare recorded fights of real players with the
+  simulated players.  See [Debug log](#debug-log).
 - `npm run header`: render the image at the top of this file again, for example
   after a change to the graphics.  This needs Chrome or Chromium.  If it is not
   found, set `CHROME` to its path.
@@ -31,6 +33,16 @@ Requires Node.js 22.18 or later.
 
 Every push to `master` runs the checks and tests, and then deploys the game to
 GitHub Pages.
+
+## Debug log
+
+The game records what a player does in fights, such as when they fire, evade, and vent.
+This shows whether the simulated players behave like real ones, and helps to understand a
+fight that felt unfair.
+
+The "Save debug log" button in the About window downloads the log.  Until then, the log
+stays in the browser, and the game does not send it anywhere.  It has about the last 75
+fights.  The browser drops it if it needs the space to save a run.
 
 ## Code
 
@@ -41,6 +53,7 @@ GitHub Pages.
 - `src/ui/`: the screens and the controls during a fight.
 - `src/story.ts`: the story text.
 - `src/audio.ts`: the synthesized sounds.
+- `src/debugLog.ts`: the debug log.
 - `src/version.ts`: the version number and its release date.  See
   [CLAUDE.md](CLAUDE.md) for when to change them.
 - `src/main.ts`: connects everything.

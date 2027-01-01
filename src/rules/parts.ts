@@ -43,6 +43,8 @@ export interface WeaponModel extends BaseModel {
   ignoresArmor?: boolean;
   /** Never strays, and is harder to dodge. */
   precise?: boolean;
+  /** Hits components reliably without sensors too. */
+  needsNoSensors?: boolean;
   /** Seconds that a component is offline after it is hit. */
   stun?: number;
   /** Takes hold of components: it never misses one, and tears off what it breaks. */
@@ -182,6 +184,7 @@ const weapons: Omit<WeaponModel, "kind">[] = [
     aimSeconds: 1.5,
     heatsTarget: 4,
     precise: true,
+    needsNoSensors: true,
     blurb: "Always hits the component you choose, unless the target dodges.",
   },
   {
