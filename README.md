@@ -65,7 +65,7 @@ V vents, R rushes a weapon, and P pauses.
 
 ## License
 
-Copyright (C) 2026 Jim Wisniewski
+Copyright (C) 2026, 2027 Jim Wisniewski
 
 This program is free software: you can redistribute it and/or modify it under the
 terms of the GNU Affero General Public License as published by the Free Software
