@@ -38,8 +38,6 @@ export function titleScreen(options: {
   onNew: () => void;
   onSound: () => boolean;
   onAbout: () => void;
-  /** Null if the fight log is off. */
-  onFightLog: (() => void) | null;
 }): HTMLElement {
   const sound = h(
     "button",
@@ -64,13 +62,7 @@ export function titleScreen(options: {
           h("button", { class: "wing vent urgent", onclick: options.onContinue }, "Continue"),
         )
       : h("button", { class: "primary", onclick: options.onNew }, "Start walking"),
-    h(
-      "div",
-      { class: "title-links" },
-      sound,
-      h("button", { class: "quiet", onclick: options.onAbout }, "About"),
-      options.onFightLog !== null && h("button", { class: "quiet", onclick: options.onFightLog }, "Save fight log"),
-    ),
+    h("div", { class: "title-links" }, sound, h("button", { class: "quiet", onclick: options.onAbout }, "About")),
   );
 }
 
@@ -222,8 +214,11 @@ export function dialog(heading: string, body: (Node | string)[], buttons: HTMLEl
   return root;
 }
 
-/** Shows which version of the game this is, and where it comes from. */
-export function aboutDialog(onClose: () => void): HTMLElement {
+/**
+ * Shows which version of the game this is, and where it comes from.  `onDebugLog` saves the
+ * debug log, and is null if that is off.
+ */
+export function aboutDialog(onClose: () => void, onDebugLog: (() => void) | null): HTMLElement {
   // The links open a new tab, so that the game stays open.
   const link = (text: string, href: string): HTMLElement => {
     const a = h("a", { class: "secondary" }, text);
@@ -238,6 +233,9 @@ export function aboutDialog(onClose: () => void): HTMLElement {
     [
       link("Source code on GitHub", repository),
       link("Licenses", "licenses.txt"),
+      ...(onDebugLog === null
+        ? []
+        : [h("button", { class: "secondary", onclick: onDebugLog }, "Save debug log")]),
       h("button", { class: "primary", onclick: onClose }, "Close"),
     ],
   );

@@ -1,9 +1,9 @@
-// The fight log writes down what a player does, and does not change the fight.
+// The debug log writes down what a player does, and does not change the fight.
 
 import { describe, expect, it } from "vitest";
 import { createPerson, levels } from "../scripts/people.ts";
 import { playRun, seeded } from "../scripts/playRun.ts";
-import { type FightRecord, recordFight } from "../src/fightLog.ts";
+import { type FightRecord, recordFight } from "../src/debugLog.ts";
 import { canFire, type Fight } from "../src/rules/fight.ts";
 import { startRun } from "../src/rules/run.ts";
 
@@ -34,7 +34,7 @@ function play(level: (typeof levels)[number], isRecorded: boolean) {
   return { fights, records, ready };
 }
 
-describe.each(levels)("the fight log of a simulated %s", (level) => {
+describe.each(levels)("the debug log of a simulated %s", (level) => {
   const { fights, records, ready } = play(level, true);
   const pairs = fights.map((fight, i) => ({ fight, record: records[i]! }));
 

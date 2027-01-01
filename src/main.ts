@@ -1,7 +1,7 @@
 // Runs the game: moves between screens, and drives fights in real time.
 
 import { Sound } from "./audio.ts";
-import { downloadFights, type FightRecord, recordFight, saveFight } from "./fightLog.ts";
+import { downloadDebugLog, type FightRecord, recordFight, saveFight } from "./debugLog.ts";
 import { areaAt, stopsPerArea } from "./rules/areas.ts";
 import { findBoard, type BoardId } from "./rules/boards.ts";
 import { findEnemy } from "./rules/enemies.ts";
@@ -60,7 +60,7 @@ import { Workshop } from "./ui/workshop.ts";
 const saveKey = "salvage-rights-run";
 const tipsKey = "salvage-rights-tips";
 /** A setting for the build, which is off by default.  The README explains it. */
-const hasFightLog = import.meta.env.VITE_FIGHT_LOG === "on";
+const hasDebugLog = import.meta.env.VITE_DEBUG_LOG === "on";
 const stepSeconds = 1 / 60;
 const maxFrameSeconds = 0.1;
 
@@ -75,7 +75,7 @@ function find<T extends HTMLElement>(id: string, type: new () => T): T {
 interface Battle {
   option: FightOption;
   fight: Fight;
-  /** What the player does, if the fight log is on. */
+  /** What the player does, if the debug log is on. */
   record: FightRecord | null;
   pilot: EnemyPilot;
   hud: FightHud;
@@ -224,7 +224,8 @@ class Game {
   private showOverlay(node: HTMLElement): void {
     this.overlay.replaceChildren(node);
     this.ui.inert = true;
-    node.querySelector("button")?.focus({ preventScroll: true });
+    const main = node.querySelector<HTMLElement>("button.primary") ?? node.querySelector("button");
+    main?.focus({ preventScroll: true });
   }
 
   private closeOverlay(): void {
@@ -278,8 +279,7 @@ class Game {
         onContinue: () => this.resumeRun(),
         onNew: () => this.showDifficulties(),
         onSound: () => this.sound.toggle(),
-        onAbout: () => this.showOverlay(aboutDialog(() => this.closeOverlay())),
-        onFightLog: hasFightLog ? downloadFights : null,
+        onAbout: () => this.showAbout(() => this.closeOverlay()),
       }),
     );
   }
@@ -448,11 +448,15 @@ class Game {
     );
   }
 
+  private showAbout(onClose: () => void): void {
+    this.showOverlay(aboutDialog(onClose, hasDebugLog ? downloadDebugLog : null));
+  }
+
   /** Opens the About dialog in place of another dialog, which `onClose` shows again. */
   private aboutButton(onClose: () => void): HTMLButtonElement {
     return h(
       "button",
-      { class: "secondary", onclick: () => this.showOverlay(aboutDialog(onClose)) },
+      { class: "secondary", onclick: () => this.showAbout(onClose) },
       "About",
     );
   }
@@ -501,7 +505,7 @@ class Game {
       Math.random,
       areaAt(run.area).conditions,
     );
-    const record = hasFightLog ? recordFight(fight, run, option) : null;
+    const record = hasDebugLog ? recordFight(fight, run, option) : null;
     this.stage.setEnemy(design, fight.enemy.parts);
     this.stage.setShot("fight");
     const hud = new FightHud(
@@ -539,7 +543,7 @@ class Game {
   }
 
   private logFight(battle: Battle | null): void {
-    if (hasFightLog && battle !== null && battle.record !== null) {
+    if (hasDebugLog && battle !== null && battle.record !== null) {
       saveFight(battle.record);
     }
   }

@@ -1,5 +1,5 @@
 // Records what a player does in fights, to compare real players with the simulated ones.
-// The game only uses this if it was built or started with VITE_FIGHT_LOG=on.  The log stays
+// The game only uses this if it was built or started with VITE_DEBUG_LOG=on.  The log stays
 // in the browser until the player downloads it.
 
 import type { DifficultyId } from "./rules/difficulty.ts";
@@ -20,7 +20,7 @@ import { modelOf, type PartKind } from "./rules/parts.ts";
 import type { FightOption, Run } from "./rules/run.ts";
 import { version } from "./version.ts";
 
-const storageKey = "salvage-rights-fight-log";
+const storageKey = "salvage-rights-debug-log";
 /** The browser has little space, and the saved run needs some of it.  This is hundreds of fights. */
 const mostCharacters = 2_000_000;
 
@@ -301,16 +301,16 @@ export function saveFight(record: FightRecord): void {
     localStorage.setItem(storageKey, log);
   } catch (error) {
     // The game matters more than the log.
-    console.warn("The fight log does not fit in the browser", error);
+    console.warn("The debug log does not fit in the browser", error);
   }
 }
 
 /** Saves the log as a file, with one fight in each line. */
-export function downloadFights(): void {
+export function downloadDebugLog(): void {
   const url = URL.createObjectURL(new Blob([localStorage.getItem(storageKey) ?? ""], { type: "text/plain" }));
   const link = document.createElement("a");
   link.href = url;
-  link.download = "salvage-rights-fights.jsonl";
+  link.download = "salvage-rights-debug-log.jsonl";
   link.click();
   // Some browsers still read it after the click.
   setTimeout(() => URL.revokeObjectURL(url), 10_000);

@@ -1,10 +1,10 @@
-// Compares real players, from the files that "Save fight log" gives, with the simulated ones.
+// Compares real players, from the files that "Save debug log" gives, with the simulated ones.
 // Usage: npm run compare -- <file>...
 
 import { readFileSync } from "node:fs";
 import { difficulties, type DifficultyId } from "../src/rules/difficulty.ts";
 import { startRun } from "../src/rules/run.ts";
-import { recordFight, type Action, type FightRecord } from "../src/fightLog.ts";
+import { recordFight, type Action, type FightRecord } from "../src/debugLog.ts";
 import { createPerson, levels, type Level } from "./people.ts";
 import { playRun, seeded } from "./playRun.ts";
 
@@ -121,7 +121,7 @@ function readFights(files: string[]): FightRecord[] {
 
 const files = process.argv.slice(2);
 if (files.length === 0) {
-  throw new Error("Name at least one file from the button \"Save fight log\"");
+  throw new Error("Name at least one file from the button \"Save debug log\"");
 }
 const fights = readFights(files);
 console.log("Three numbers are the lower quarter, the median, and the upper quarter.");
