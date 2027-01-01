@@ -209,8 +209,7 @@ function playFight(run: Run, option: FightOption, skill: Skill, random: Random):
     let target: Target = "frame";
     const working = enemy.weapons.filter((w) => w.part !== null && isWorking(w.part));
     const aiming = working.find((w) => w.aim !== null);
-    const canAim =
-      sensorsOf(player) !== undefined || weapon.model.precise === true || weapon.model.tears === true;
+    const canAim = sensorsOf(player) !== undefined || weapon.model.tears === true;
     const heavy = aiming !== undefined && aiming.model.frameDamage * aiming.model.shots >= 12;
     if (skill.interrupts && canAim && heavy && aiming.part && !canEvade(player)) {
       target = aiming.part;
