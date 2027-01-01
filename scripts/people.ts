@@ -1,5 +1,6 @@
 // The simulated players.  They differ in what they know from earlier runs, and not only
-// in how fast they are.  All numbers here are estimates, not measurements of real people.
+// in how fast they are.  Most numbers here are estimates.  Those marked "measured" come from
+// the debug log of one experienced player, so they are only a little better.
 
 import type { Random } from "../src/rules/fight.ts";
 
@@ -19,8 +20,11 @@ export const lessons = {
   followHints: [0.6, 0.6, 1],
 
   // People find this out by playing.
-  /** Choose a weapon.  Otherwise the game fires the one that was ready first. */
-  pickWeapon: [0.1, 0.65, 1],
+  /**
+   * Choose a weapon.  Otherwise the game fires the one that was ready first.  Many people
+   * know that they could, but have enough to do in a fight.  (Measured: never.)
+   */
+  pickWeapon: [0.05, 0.35, 1],
   /** A hit on a weapon that is aiming stops it. */
   interrupt: [0.05, 0.55, 1],
   /** Without sensors, most weapons often miss components. */
@@ -33,8 +37,8 @@ export const lessons = {
   matchWeapon: [0, 0.15, 0.95],
   /** What the enemy loses with its radiator, legs, or generator. */
   componentEffects: [0, 0.2, 0.95],
-  /** Keep a ready weapon for the moment after a perfect evade. */
-  holdFire: [0, 0.2, 0.9],
+  /** Keep the ready weapons until the enemy attacks, and fire after the evade.  (Measured: often.) */
+  holdFire: [0, 0.5, 0.9],
   /** Do not evade a light attack if a heavy one is next. */
   saveEvade: [0, 0.15, 0.9],
   /** Fire, loosen, and tear in the best order while the enemy is off balance. */
@@ -69,12 +73,13 @@ type Shares<T> = readonly (readonly [T, number])[];
 
 const cues: Record<Level, Shares<Cue>> = {
   novice: [["notice", 0.3], ["yellow", 0.6], ["white", 0.1]],
-  average: [["notice", 0.05], ["yellow", 0.3], ["white", 0.5], ["ring", 0.15]],
+  average: [["notice", 0.05], ["yellow", 0.25], ["white", 0.35], ["ring", 0.35]],
   expert: [["white", 0.1], ["ring", 0.9]],
 };
 const rushHabits: Record<Level, Shares<RushHabit>> = {
   novice: [["never", 0.65], ["bored", 0.35]],
-  average: [["never", 0.2], ["bored", 0.7], ["purpose", 0.1]],
+  // Measured: never.
+  average: [["never", 0.5], ["bored", 0.4], ["purpose", 0.1]],
   expert: [["bored", 0.05], ["purpose", 0.95]],
 };
 const focuses: Record<Level, Shares<Focus>> = {
@@ -91,7 +96,7 @@ export interface Hands {
   signal: number;
   /** How much these times vary. */
   spread: number;
-  /** How far a tap that follows the ring is off, in seconds. */
+  /** How far a tap that follows the ring is off, in seconds.  Measured: about 0.32. */
   ringError: number;
   /** Chance to miss an attack that starts during another choice. */
   missesThreat: number;
@@ -102,9 +107,9 @@ export interface Hands {
 }
 
 const handsOf: Record<Level, Hands> = {
-  novice: { choice: 0.9, signal: 0.6, spread: 0.35, ringError: 0.18, missesThreat: 0.25, missesTear: 0.4, panic: 1.25 },
-  average: { choice: 0.65, signal: 0.45, spread: 0.3, ringError: 0.14, missesThreat: 0.1, missesTear: 0, panic: 1.1 },
-  expert: { choice: 0.4, signal: 0.32, spread: 0.22, ringError: 0.08, missesThreat: 0.02, missesTear: 0, panic: 1 },
+  novice: { choice: 0.9, signal: 0.6, spread: 0.35, ringError: 0.35, missesThreat: 0.25, missesTear: 0.4, panic: 1.25 },
+  average: { choice: 0.65, signal: 0.45, spread: 0.3, ringError: 0.32, missesThreat: 0.1, missesTear: 0, panic: 1.1 },
+  expert: { choice: 0.4, signal: 0.32, spread: 0.22, ringError: 0.15, missesThreat: 0.02, missesTear: 0, panic: 1 },
 };
 
 /**

@@ -11,6 +11,7 @@ import {
   canVent,
   flightTime,
   isOffBalance,
+  legsOf,
   rules,
   rushHeat,
   sensorsOf,
@@ -47,6 +48,12 @@ const steamHeat = 97;
 /** The extra time to react during another choice, and to tap a weapon first, in seconds. */
 const dividedAttention = 0.17;
 const extraTap = 0.25;
+/**
+ * People who hold their fire fire anyway after this long, in seconds.  After an evaded attack,
+ * they fire for a moment, even if the enemy kept its balance.
+ */
+const patience = 7;
+const afterEvade = 2;
 /** The game runs slowly after a perfect evade, which gives a person this much more time. */
 const slowMotion = 0.3;
 
@@ -85,6 +92,8 @@ export class PlayerPilot {
   private ready = new Map<Weapon, number>();
   private answers = new Map<object, Answer>();
   private lastOffBalance = -Infinity;
+  /** When the last attack that the person evaded was over. */
+  private evadedAt = -Infinity;
   /** When the person sees that the enemy is off balance, or null if it is not. */
   private sawOffBalance: number | null = null;
   private seesTear = true;
@@ -293,6 +302,7 @@ export class PlayerPilot {
     if (answer.tapAt !== null && fight.time >= answer.tapAt && canEvade(player)) {
       answer.done = true;
       fight.evade("player");
+      this.evadedAt = fight.time + threat.last;
     }
   }
 
@@ -578,10 +588,9 @@ export class PlayerPilot {
       if (person.cue === "ring" && threat.first < 0.6) {
         return false;
       }
-      if (this.knows("holdFire") && this.expectsOffBalance()) {
-        // A longer wait would cost more than it gains.
-        weapons = weapons.filter((w) => threat.first > 0.45 * w.model.chargeSeconds);
-      }
+    }
+    if (this.knows("holdFire") && this.isHolding(weapons)) {
+      return false;
     }
     if (weapons.length === 0) {
       return false;
@@ -597,6 +606,17 @@ export class PlayerPilot {
       return true;
     }
     return this.shoot(this.simpleShot(weapons));
+  }
+
+  /** True if the person waits for the next attack, to evade it and then fire everything. */
+  private isHolding(weapons: Weapon[]): boolean {
+    const { fight } = this;
+    const { player, enemy } = fight;
+    const sinceEvade = fight.time - this.evadedAt;
+    const isMoment = isOffBalance(enemy) || (sinceEvade >= 0 && sinceEvade < afterEvade);
+    const canWin = weapons.some((w) => this.estimate(w, "frame") >= enemy.si);
+    const isTired = weapons.some((w) => fight.time - (this.ready.get(w) ?? fight.time) > patience);
+    return !isMoment && !canWin && !isTired && legsOf(player) !== undefined && !this.hasFixedTarget;
   }
 
   /** Uses the last stand, where heat does not rise. */

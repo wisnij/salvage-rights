@@ -26,7 +26,7 @@ function someone(knows: Lesson[], changes: Partial<Person> = {}): Person {
 }
 
 interface Seen {
-  shots: { weapon: Weapon; target: Target; isGuarded: boolean }[];
+  shots: { at: number; weapon: Weapon; target: Target; isGuarded: boolean }[];
   /** What the person tapped Evade for. */
   evades: Threat[];
 }
@@ -53,7 +53,7 @@ function play(person: Person, seconds: number, prepare?: (fight: Fight) => void)
   const { fire, evade } = fight;
   vi.spyOn(fight, "fire").mockImplementation((side, weapon, target) => {
     if (side === "player") {
-      seen.shots.push({ weapon, target, isGuarded: fight.isGuarded(target) && !isOffBalance(fight.enemy) });
+      seen.shots.push({ at: fight.time, weapon, target, isGuarded: fight.isGuarded(target) && !isOffBalance(fight.enemy) });
     }
     fire.call(fight, side, weapon, target);
   });
@@ -109,6 +109,13 @@ describe("a simulated person", () => {
     };
     expect(early("notice")).toBeGreaterThan(0);
     expect(early("ring")).toBe(0);
+  });
+
+  it("fires later if it waits for the enemy to attack", () => {
+    const first = (knows: Lesson[]) => play(someone(knows), 60, ({ player }) => player.weapons.forEach((w) => (w.charge = 1))).seen;
+    const waiting = first(["holdFire"]);
+    expect(first([]).shots[0]!.at).toBeLessThan(3);
+    expect(waiting.shots[0]!.at).toBeGreaterThan(3);
   });
 
   it("sticks to its plan", () => {
