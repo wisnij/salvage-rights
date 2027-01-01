@@ -14,6 +14,7 @@ interface PartVisual {
   materials: Materials;
   colors: Record<keyof Materials, THREE.Color>;
   muzzle: THREE.Vector3;
+  smoke: THREE.Vector3[];
   rest: THREE.Vector3;
   recoil: number;
   flash: number;
@@ -200,6 +201,7 @@ export class RobotModel {
         materials,
         colors: keepColors(materials),
         muzzle: shape.muzzle ?? new THREE.Vector3(),
+        smoke: shape.smoke ?? [],
         rest,
         recoil: 0,
         flash: 0,
@@ -254,6 +256,12 @@ export class RobotModel {
     }
     const box = new THREE.Box3().setFromObject(visual.group);
     return box.getCenter(new THREE.Vector3());
+  }
+
+  /** One of the points where smoke comes out of a part. */
+  private smokePosition({ part, group, smoke }: PartVisual): THREE.Vector3 {
+    const point = smoke[Math.floor(Math.random() * smoke.length)];
+    return point === undefined ? this.targetPosition(part) : group.localToWorld(point.clone());
   }
 
   muzzlePosition(weapon: Weapon): THREE.Vector3 {
@@ -511,7 +519,7 @@ export class RobotModel {
       }
       const health = visual.part.durability / modelOf(visual.part).durability;
       if (health < 0.5 && Math.random() < 0.28) {
-        const position = this.targetPosition(visual.part);
+        const position = this.smokePosition(visual);
         this.effects.puff(position, { size: 0.2, rise: 1.1, alpha: 0.4 });
         if (health <= 0 && Math.random() < 0.3) {
           this.effects.sparks(position, 0xffd080, 4, 2.5);

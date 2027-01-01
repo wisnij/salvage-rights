@@ -9,6 +9,8 @@ export interface PartShape {
   muzzle?: THREE.Vector3;
   /** The height of the hips above the ground, for legs. */
   hipHeight?: number;
+  /** Where smoke comes out when it is damaged.  Without this, it is the center. */
+  smoke?: THREE.Vector3[];
 }
 
 const half = Math.PI / 2;
@@ -164,6 +166,11 @@ function bothSides(add: (side: number) => void): void {
   add(1);
 }
 
+/** The same point on both sides. */
+function onBothSides(x: number, y: number, z: number): THREE.Vector3[] {
+  return [new THREE.Vector3(-x, y, z), new THREE.Vector3(x, y, z)];
+}
+
 /** Legs are built with the ground at the origin. */
 const legShapes: Record<string, () => PartShape> = {
   walker() {
@@ -176,7 +183,7 @@ const legShapes: Record<string, () => PartShape> = {
         .wedge("body", [0.42, 0.18, 0.72], 0.75, [s * 0.5, 0.09, 0.1])
         .box("accent", [0.32, 0.1, 0.1], [s * 0.5, 0.7, 0.27]);
     });
-    return { builder: b, hipHeight: 1.3 };
+    return { builder: b, hipHeight: 1.3, smoke: onBothSides(0.6, 0.66, 0.12) }; // The knees
   },
   sprinter() {
     const b = new Builder().box("metal", [0.75, 0.18, 0.34], [0, 1.45, 0]);
@@ -189,7 +196,7 @@ const legShapes: Record<string, () => PartShape> = {
         .box("body", [0.12, 0.46, 0.12], [s * 0.45, 0.18, 0.02], [-0.65, 0, 0])
         .box("accent", [0.18, 0.06, 0.4], [s * 0.45, 0.03, 0.22]);
     });
-    return { builder: b, hipHeight: 1.5 };
+    return { builder: b, hipHeight: 1.5, smoke: onBothSides(0.5, 0.82, 0.32) }; // The knees
   },
   treads() {
     const b = new Builder()
@@ -208,7 +215,7 @@ const legShapes: Record<string, () => PartShape> = {
         b.post("body", 0.15, 0.44, [s * 0.66, 0.3, -0.45 + i * 0.45], 0.15, [0, 0, half]);
       }
     });
-    return { builder: b, hipHeight: 1.1 };
+    return { builder: b, hipHeight: 1.1, smoke: onBothSides(0.8, 0.8, 0) }; // Above the tracks
   },
   skirt() {
     const b = new Builder()
@@ -225,7 +232,9 @@ const legShapes: Record<string, () => PartShape> = {
         [0, -angle, 0],
       );
     }
-    return { builder: b, hipHeight: 1.2 };
+    // The small boxes at the edge
+    const smoke = [...onBothSides(0.62, 0.78, 0.62), ...onBothSides(0.62, 0.78, -0.62)];
+    return { builder: b, hipHeight: 1.2, smoke };
   },
 };
 
@@ -337,7 +346,7 @@ const moduleShapes: Record<string, () => PartShape> = {
         b.ball("metal", 0.05, [s * 0.3, y, 0.64]);
       }
     });
-    return { builder: b };
+    return { builder: b, smoke: [new THREE.Vector3(0, 0.18, 0.62)] };
   },
   mirror: () => {
     const b = new Builder();
