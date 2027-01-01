@@ -13,6 +13,9 @@ defeat.
 - **Rising difficulty:** fights start easy and get harder over time.
 - **No grinding:** upgrades are the parts that an enemy visibly has, not random
   drops.  Every choice moves the run forward, so there is nothing to farm.
+- **Fair results:** wins and losses should reflect the player's skill and choices.
+  Chance plays a part in each fight, but a player who loses should not feel that bad
+  luck decided it.
 - **No arithmetic:** the interface shows what an action will do.  The player
   should not have to work it out in the middle of a fight.
 
