@@ -2,7 +2,7 @@
 
 import { describe, expect, it, vi } from "vitest";
 import { takeEncounter } from "../../scripts/betweenFights.ts";
-import { createPerson, lessons, levels, type Lesson, type Person } from "../../scripts/people.ts";
+import { createPerson, lessons, levels, type Lesson, type Person, ringLead } from "../../scripts/people.ts";
 import { PlayerPilot } from "../../scripts/playerPilot.ts";
 import { findEnemy } from "../../src/rules/enemies.ts";
 import { Fight, isOffBalance, legsOf, type Target, type Threat, type Weapon } from "../../src/rules/fight.ts";
@@ -27,8 +27,8 @@ function someone(knows: Lesson[], changes: Partial<Person> = {}): Person {
 
 interface Seen {
   shots: { at: number; weapon: Weapon; target: Target; isGuarded: boolean }[];
-  /** What the person tapped Evade for. */
-  evades: Threat[];
+  /** What the person tapped Evade for, or null if nothing was coming. */
+  evades: (Threat | null)[];
 }
 
 /** Plays a fight against an Anvil, which has one slow cannon, and notes what the person does. */
@@ -59,7 +59,7 @@ function play(person: Person, seconds: number, prepare?: (fight: Fight) => void)
   });
   vi.spyOn(fight, "evade").mockImplementation((side) => {
     if (side === "player") {
-      seen.evades.push(fight.threat()!);
+      seen.evades.push(fight.threat());
     }
     return evade.call(fight, side);
   });
@@ -105,10 +105,30 @@ describe("a simulated person", () => {
       const { fight, seen } = play(someone([], { cue }), 90);
       const lasts = legsOf(fight.player)!.evadeSeconds;
       expect(seen.evades.length).toBeGreaterThan(2);
-      return seen.evades.filter((threat) => threat.last > lasts).length;
+      return seen.evades.filter((threat) => threat !== null && threat.last > lasts).length;
     };
     expect(early("notice")).toBeGreaterThan(0);
     expect(early("ring")).toBe(0);
+  });
+
+  it("means to evade at the same time before the hit, however short a perfect evade is", () => {
+    const person = someone([]);
+    const exact = { ...person, hands: { ...person.hands, ringError: 0 } };
+    for (const perfectSeconds of [0.4, 0.7]) {
+      const { evades } = play(exact, 90, ({ player }) => (player.perfectSeconds = perfectSeconds)).seen;
+      expect(evades.length).toBeGreaterThan(2);
+      // Some are later, because the evade was not ready.
+      const earliest = Math.max(...evades.map((threat) => threat?.first ?? 0));
+      expect(earliest).toBeGreaterThan(ringLead - 2 * step);
+      expect(earliest).toBeLessThanOrEqual(ringLead);
+    }
+  });
+
+  it("sometimes evades too late, when the shot has hit", () => {
+    const { evades } = play(someone([]), 200).seen;
+    const late = evades.filter((threat) => threat === null).length;
+    expect(late).toBeGreaterThan(0);
+    expect(late).toBeLessThan(evades.length / 2);
   });
 
   it("fires later if it waits for the enemy to attack", () => {

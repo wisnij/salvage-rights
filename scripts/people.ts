@@ -1,8 +1,15 @@
 // The simulated players.  They differ in what they know from earlier runs, and not only
 // in how fast they are.  Most numbers here are estimates.  Those marked "measured" come from
-// the debug log of one experienced player, so they are only a little better.
+// the debug log of one experienced player, in a run on Normal and a run on Hard, so they are
+// only a little better.
 
 import type { Random } from "../src/rules/fight.ts";
+
+/**
+ * How long before the hit people mean to tap Evade when they follow the ring, in seconds.
+ * (Measured: the same on Normal and on Hard, although a perfect evade is shorter on Hard.)
+ */
+export const ringLead = 0.29;
 
 export const levels = ["novice", "average", "expert"] as const;
 export type Level = (typeof levels)[number];
@@ -96,7 +103,7 @@ export interface Hands {
   signal: number;
   /** How much these times vary. */
   spread: number;
-  /** How far a tap that follows the ring is off, in seconds.  Measured: about 0.32. */
+  /** How far a tap that follows the ring is off, in seconds.  Measured: 0.3. */
   ringError: number;
   /** Chance to miss an attack that starts during another choice. */
   missesThreat: number;
@@ -108,8 +115,8 @@ export interface Hands {
 
 const handsOf: Record<Level, Hands> = {
   novice: { choice: 0.9, signal: 0.6, spread: 0.35, ringError: 0.35, missesThreat: 0.25, missesTear: 0.4, panic: 1.25 },
-  average: { choice: 0.65, signal: 0.45, spread: 0.3, ringError: 0.32, missesThreat: 0.1, missesTear: 0, panic: 1.1 },
-  expert: { choice: 0.4, signal: 0.32, spread: 0.22, ringError: 0.15, missesThreat: 0.02, missesTear: 0, panic: 1 },
+  average: { choice: 0.65, signal: 0.45, spread: 0.3, ringError: 0.3, missesThreat: 0.1, missesTear: 0, panic: 1.1 },
+  expert: { choice: 0.4, signal: 0.32, spread: 0.22, ringError: 0.2, missesThreat: 0.02, missesTear: 0, panic: 1 },
 };
 
 /**

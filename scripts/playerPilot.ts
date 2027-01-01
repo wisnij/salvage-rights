@@ -33,7 +33,7 @@ import {
 } from "../src/rules/parts.ts";
 import { planEquip, type FightOption, type Run } from "../src/rules/run.ts";
 import { worth } from "./betweenFights.ts";
-import type { Lesson, Person } from "./people.ts";
+import { type Lesson, type Person, ringLead } from "./people.ts";
 
 /** What the hint before a fight says to break, for the enemies where it names a component. */
 const hintedKinds: Partial<Record<string, PartKind>> = { gnaw: "weapon", skitter: "legs", forgemaster: "radiator" };
@@ -54,6 +54,8 @@ const extraTap = 0.25;
  */
 const patience = 7;
 const afterEvade = 2;
+/** People who are too late still tap Evade for this long after the hit, in seconds.  (Measured.) */
+const lateTap = 0.35;
 /** The game runs slowly after a perfect evade, which gives a person this much more time. */
 const slowMotion = 0.3;
 
@@ -67,7 +69,11 @@ interface Answer {
   tapAt: number | null;
   /** True if they have tapped already, or let it hit. */
   done: boolean;
-  ringError: number;
+  /** When someone who follows the ring taps, in seconds before the hit.  Below 0 is too late. */
+  ringTap: number;
+  /** When they last saw the attack coming, and when it hits. */
+  seenAt: number;
+  hitAt: number;
 }
 
 interface Shot {
@@ -270,6 +276,7 @@ export class PlayerPilot {
     const { player } = fight;
     const { cue, hands } = this.person;
     const threat = fight.threat();
+    this.tapLate(threat?.key);
     if (threat === null) {
       return;
     }
@@ -280,10 +287,14 @@ export class PlayerPilot {
         noticedAt: isMissed ? Infinity : Math.max(fight.time, this.busyUntil) + this.signalTime() * 0.6,
         tapAt: null,
         done: this.letsHit(threat.key),
-        ringError: hands.ringError * this.normal(),
+        ringTap: ringLead + hands.ringError * this.normal(),
+        seenAt: 0,
+        hitAt: 0,
       };
       this.answers.set(threat.key, answer);
     }
+    answer.seenAt = fight.time;
+    answer.hitAt = fight.time + threat.first;
     if (answer.done || !threat.evadable || fight.time < answer.noticedAt) {
       return;
     }
@@ -294,15 +305,39 @@ export class PlayerPilot {
         answer.tapAt = fight.time + this.choiceTime();
       } else if (cue === "yellow" ? fight.isSafeToEvade(threat) : cue === "white" && threat.first <= perfect) {
         answer.tapAt = fight.time + attention + this.signalTime();
-      } else if (cue === "ring" && threat.first <= perfect / 2 + answer.ringError) {
+      } else if (cue === "ring" && threat.first <= answer.ringTap) {
         answer.tapAt = fight.time;
       }
     }
-    // The rules decide whether this was too early.  If it is too late, the shot has hit.
+    // The rules decide whether this was too early.
     if (answer.tapAt !== null && fight.time >= answer.tapAt && canEvade(player)) {
       answer.done = true;
       fight.evade("player");
       this.evadedAt = fight.time + threat.last;
+    }
+  }
+
+  /** Taps Evade for an attack that has just hit.  This wastes the evade. */
+  private tapLate(nextThreat: object | undefined): void {
+    const { fight } = this;
+    for (const [key, answer] of this.answers) {
+      // More shots of the same attack may still come.
+      if (answer.done || answer.hitAt > fight.time || key === nextThreat) {
+        continue;
+      }
+      const tapAt = this.person.cue === "ring" ? answer.hitAt - answer.ringTap : answer.tapAt;
+      const isTooLate = tapAt === null || tapAt > answer.hitAt + lateTap;
+      // An attack that was stopped is not there at the end.
+      const wasStopped = answer.hitAt - answer.seenAt > 0.1;
+      if (isTooLate || wasStopped || answer.noticedAt > answer.hitAt) {
+        answer.done = true;
+      } else if (fight.time >= tapAt) {
+        answer.done = true;
+        if (canEvade(fight.player)) {
+          fight.evade("player");
+          this.evadedAt = fight.time;
+        }
+      }
     }
   }
 

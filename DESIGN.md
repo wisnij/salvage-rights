@@ -215,9 +215,10 @@ right.  How fast and how reliably they react is separate from that.  They only u
 on the screen, or what a person could remember.  `scripts/people.ts` has all the numbers.
 
 Most of these numbers are estimates.  Only a few come from a real player, and only from
-one, in 12 fights on Normal.  So a missed target can mean that the players are wrong, and
-not the balance.  Do not change the players only to meet a target.  The debug log records
-real players, and `npm run compare` shows the differences.  The README explains both.
+one, in a run on Normal and a run on Hard.  So a missed target can mean that the players
+are wrong, and not the balance.  Do not change the players only to meet a target.  The
+debug log records real players, and `npm run compare` shows the differences.  The README
+explains both.
 
 **Timing limits:** the reaction times of the simulated players are estimates too, so they
 do not prove that a person can keep up.  These limits apply to every difficulty:
