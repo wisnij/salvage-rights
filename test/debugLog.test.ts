@@ -1,9 +1,9 @@
 // The debug log writes down what a player does, and does not change the fight.
 
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createPerson, levels } from "../scripts/people.ts";
 import { playRun, seeded } from "../scripts/playRun.ts";
-import { type FightRecord, recordFight } from "../src/debugLog.ts";
+import { type FightRecord, recordFight, saveBeforeLog, saveFight } from "../src/debugLog.ts";
 import { canFire, type Fight } from "../src/rules/fight.ts";
 import { startRun } from "../src/rules/run.ts";
 
@@ -68,5 +68,54 @@ describe.each(levels)("the debug log of a simulated %s", (level) => {
 
   it("survives being saved", () => {
     expect(JSON.parse(JSON.stringify(records))).toEqual(records);
+  });
+});
+
+describe("the debug log in the browser", () => {
+  const logKey = "salvage-rights-debug-log";
+  const items = new Map<string, string>();
+  let space = 0;
+  const record = play("novice", true).records[0]!;
+
+  beforeEach(() => {
+    items.clear();
+    space = Infinity;
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => items.get(key) ?? null,
+      removeItem: (key: string) => items.delete(key),
+      setItem: (key: string, value: string) => {
+        const others = [...items].filter(([k]) => k !== key).reduce((sum, [, v]) => sum + v.length, 0);
+        if (others + value.length > space) {
+          throw new Error("There is no space");
+        }
+        items.set(key, value);
+      },
+    });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("keeps the newest fights when it is full", () => {
+    for (let si = 0; si < 400; si++) {
+      saveFight({ ...record, si });
+    }
+    const log = items.get(logKey)!;
+    const fights = log.trim().split("\n").map((line) => (JSON.parse(line) as FightRecord).si);
+    expect(log.length).toBeLessThanOrEqual(500_000);
+    expect(fights.length).toBeGreaterThan(20);
+    expect(fights).toEqual(fights.map((_, i) => 400 - fights.length + i));
+  });
+
+  it("goes if the run needs the space", () => {
+    saveFight(record);
+    space = items.get(logKey)!.length + 5;
+    saveBeforeLog("run", "1234567890");
+    expect(items.get("run")).toBe("1234567890");
+    expect(items.has(logKey)).toBe(false);
+  });
+
+  it("stays if there is space for both", () => {
+    saveFight(record);
+    saveBeforeLog("run", "1234567890");
+    expect(items.has(logKey)).toBe(true);
   });
 });

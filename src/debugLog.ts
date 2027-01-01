@@ -1,6 +1,5 @@
 // Records what a player does in fights, to compare real players with the simulated ones.
-// The game only uses this if it was built or started with VITE_DEBUG_LOG=on.  The log stays
-// in the browser until the player downloads it.
+// The log stays in the browser until the player downloads it.
 
 import type { DifficultyId } from "./rules/difficulty.ts";
 import {
@@ -21,8 +20,11 @@ import type { FightOption, Run } from "./rules/run.ts";
 import { version } from "./version.ts";
 
 const storageKey = "salvage-rights-debug-log";
-/** The browser has little space, and the saved run needs some of it.  This is hundreds of fights. */
-const mostCharacters = 2_000_000;
+/**
+ * The browser has little space, and the saved run and other pages of the same site need
+ * some of it.  This is about 75 fights.
+ */
+const mostCharacters = 500_000;
 
 /** Times are in seconds since the start of the fight, and do not include pauses. */
 export type Action = { at: number; heat: number } & (
@@ -302,6 +304,16 @@ export function saveFight(record: FightRecord): void {
   } catch (error) {
     // The game matters more than the log.
     console.warn("The debug log does not fit in the browser", error);
+  }
+}
+
+/** Saves something else in the browser.  If there is no space for it, the log goes. */
+export function saveBeforeLog(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    localStorage.removeItem(storageKey);
+    localStorage.setItem(key, value);
   }
 }
 

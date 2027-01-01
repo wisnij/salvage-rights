@@ -1,7 +1,7 @@
 // Runs the game: moves between screens, and drives fights in real time.
 
 import { Sound } from "./audio.ts";
-import { downloadDebugLog, type FightRecord, recordFight, saveFight } from "./debugLog.ts";
+import { downloadDebugLog, type FightRecord, recordFight, saveBeforeLog, saveFight } from "./debugLog.ts";
 import { areaAt, stopsPerArea } from "./rules/areas.ts";
 import { findBoard, type BoardId } from "./rules/boards.ts";
 import { findEnemy } from "./rules/enemies.ts";
@@ -59,8 +59,6 @@ import { Workshop } from "./ui/workshop.ts";
 
 const saveKey = "salvage-rights-run";
 const tipsKey = "salvage-rights-tips";
-/** A setting for the build, which is off by default.  The README explains it. */
-const hasDebugLog = import.meta.env.VITE_DEBUG_LOG === "on";
 const stepSeconds = 1 / 60;
 const maxFrameSeconds = 0.1;
 
@@ -75,8 +73,8 @@ function find<T extends HTMLElement>(id: string, type: new () => T): T {
 interface Battle {
   option: FightOption;
   fight: Fight;
-  /** What the player does, if the debug log is on. */
-  record: FightRecord | null;
+  /** What the player does, for the debug log. */
+  record: FightRecord;
   pilot: EnemyPilot;
   hud: FightHud;
   /** Charged weapons, in the order they became ready. */
@@ -261,7 +259,7 @@ class Game {
     if (this.run === null) {
       localStorage.removeItem(saveKey);
     } else {
-      localStorage.setItem(saveKey, JSON.stringify(this.run));
+      saveBeforeLog(saveKey, JSON.stringify(this.run));
     }
   }
 
@@ -449,7 +447,7 @@ class Game {
   }
 
   private showAbout(onClose: () => void): void {
-    this.showOverlay(aboutDialog(onClose, hasDebugLog ? downloadDebugLog : null));
+    this.showOverlay(aboutDialog(onClose, downloadDebugLog));
   }
 
   /** Opens the About dialog in place of another dialog, which `onClose` shows again. */
@@ -505,7 +503,7 @@ class Game {
       Math.random,
       areaAt(run.area).conditions,
     );
-    const record = hasDebugLog ? recordFight(fight, run, option) : null;
+    const record = recordFight(fight, run, option);
     this.stage.setEnemy(design, fight.enemy.parts);
     this.stage.setShot("fight");
     const hud = new FightHud(
@@ -540,12 +538,6 @@ class Game {
     this.unusedSeconds = 0;
     this.tempo.reset();
     this.show(hud.root);
-  }
-
-  private logFight(battle: Battle | null): void {
-    if (hasDebugLog && battle !== null && battle.record !== null) {
-      saveFight(battle.record);
-    }
   }
 
   private isFighting(battle: Battle | null): battle is Battle {
@@ -669,14 +661,14 @@ class Game {
       return;
     }
     battle.paused = true;
-    this.showPaused();
+    this.showPaused(battle);
   }
 
-  private showPaused(): void {
+  private showPaused(battle: Battle): void {
     this.showOverlay(
       dialog("Paused", boardList(this.currentRun().boards), [
         this.soundButton(),
-        this.aboutButton(() => this.showPaused()),
+        this.aboutButton(() => this.showPaused(battle)),
         h(
           "button",
           {
@@ -684,7 +676,7 @@ class Game {
             onclick: () => {
               // The damage from this fight is not saved, so the run can continue.
               this.closeOverlay();
-              this.logFight(this.battle);
+              saveFight(battle.record);
               this.showTitle();
             },
           },
@@ -976,7 +968,7 @@ class Game {
     const index = run.area * stopsPerArea + run.stop;
     const { area } = run;
     const enemy = findEnemy(battle.option.enemy);
-    this.logFight(battle);
+    saveFight(battle.record);
     finishFight(run, battle.option, battle.fight, Math.random);
     this.battle = null;
     // The player may still be tapping, so the next screen ignores taps at first.

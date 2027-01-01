@@ -36,20 +36,13 @@ GitHub Pages.
 
 ## Debug log
 
-The game can record what a player does in fights, such as when they fire, evade, and
-vent.  This shows whether the simulated players behave like real ones.
+The game records what a player does in fights, such as when they fire, evade, and vent.
+This shows whether the simulated players behave like real ones, and helps to understand a
+fight that felt unfair.
 
-The log is off unless `VITE_DEBUG_LOG` is `on` when the game is built or started:
-
-```sh
-VITE_DEBUG_LOG=on npm run dev -- --host
-```
-
-The About window then has a "Save debug log" button, which downloads the log.  Until
-then, the log stays in the browser, and the game does not send it anywhere.
-
-GitHub Pages gets the game without the log.  To change that, edit `VITE_DEBUG_LOG` in
-`.github/workflows/deploy.yml`.
+The "Save debug log" button in the About window downloads the log.  Until then, the log
+stays in the browser, and the game does not send it anywhere.  It has about the last 75
+fights.  The browser drops it if it needs the space to save a run.
 
 ## Code
 
