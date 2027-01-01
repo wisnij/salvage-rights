@@ -222,7 +222,9 @@ export class PlayerPilot {
   }
 
   private canAim(weapon: Weapon): boolean {
-    return !this.knows("sensorsMatter") || sensorsOf(this.fight.player) !== undefined || weapon.model.tears === true;
+    const { tears, needsNoSensors } = weapon.model;
+    const isReliable = sensorsOf(this.fight.player) !== undefined || tears === true || needsNoSensors === true;
+    return isReliable || !this.knows("sensorsMatter");
   }
 
   private heatAfter(weapon: Weapon): number {
