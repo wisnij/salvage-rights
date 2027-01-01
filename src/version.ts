@@ -3,4 +3,4 @@
 /** MAJOR.MINOR */
 export const version = "3.0";
 /** When this version was released. */
-export const releaseDate = "December 31, 2026";
+export const releaseDate = "January 1, 2027";
