@@ -92,6 +92,26 @@ function beveledCylinder(top: number, bottom: number, height: number): THREE.Buf
   return geometry;
 }
 
+/**
+ * A bowl that opens toward +y, cut from a ball.  The angle is from the bottom to the
+ * rim.  It has an inside and an outside, because a surface is invisible from behind.
+ */
+function bowl(radius: number, angle: number): THREE.BufferGeometry {
+  const thickness = radius * 0.05;
+  const shell = (r: number) => new THREE.SphereGeometry(r, 28, 8, 0, Math.PI * 2, Math.PI - angle, angle);
+  const inside = shell(radius - thickness);
+  inside.index!.array.reverse(); // Turns the triangles around.
+  inside.getAttribute("normal").array.forEach((value, i, normals) => (normals[i] = -value));
+  const middle = radius - thickness / 2;
+  const rim = new THREE.TorusGeometry(middle * Math.sin(angle), thickness / 2, 8, 28);
+  rim.rotateX(Math.PI / 2);
+  rim.translate(0, -middle * Math.cos(angle), 0);
+  const shapes = [shell(radius), inside, rim];
+  const merged = mergeGeometries(shapes);
+  shapes.forEach((shape) => shape.dispose());
+  return merged;
+}
+
 /** Makes a box narrower toward the top, and tilts its normals to match. */
 function taperBox(geometry: THREE.BufferGeometry, height: number, taper: number): void {
   const points = geometry.getAttribute("position");
@@ -215,6 +235,11 @@ export class Builder {
 
   ball(slot: Slot, radius: number, position?: Vector): this {
     return this.add(slot, new THREE.SphereGeometry(radius, 22, 14), position);
+  }
+
+  /** A bowl that opens toward +y.  The position is the center of its ball. */
+  bowl(slot: Slot, radius: number, angle: number, position?: Vector, rotation?: Vector): this {
+    return this.add(slot, bowl(radius, angle), position, rotation);
   }
 
   ring(

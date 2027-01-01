@@ -318,17 +318,13 @@ const sensorShapes: Record<string, () => PartShape> = {
       .tube("glow", 0.07, 0.05, [0, 0.34, 0.61])
       .box("accent", [0.06, 0.2, 0.5], [0.27, 0.42, 0]),
   }),
-  listener: () => {
-    const dish = new THREE.SphereGeometry(0.42, 12, 5, 0, Math.PI * 2, 0, 1.1);
-    dish.rotateX(-half);
-    return {
-      builder: new Builder()
-        .post("metal", 0.1, 0.32, [0, 0.1, 0])
-        .add("body", dish, [0, 0.45, 0.32])
-        .tube("metal", 0.03, 0.4, [0, 0.45, 0.2])
-        .ball("glow", 0.08, [0, 0.45, 0.42]),
-    };
-  },
+  listener: () => ({
+    builder: new Builder()
+      .post("metal", 0.08, 0.32, [0, 0.1, -0.13])
+      .bowl("body", 0.42, 1.1, [0, 0.45, 0.32], [half, 0, 0])
+      .tube("metal", 0.03, 0.5, [0, 0.45, 0.15])
+      .ball("glow", 0.08, [0, 0.45, 0.42]),
+  }),
 };
 
 /** Modules sit on the torso, which is centered at the origin. */

@@ -509,12 +509,10 @@ void main() {
 
     // Dishes that all point straight up
     for (const [x, z] of [[-13, -19], [15, -25], [23, -17]] as const) {
-      const bowl = new THREE.SphereGeometry(2.4, 14, 6, 0, Math.PI * 2, 0, 1);
-      bowl.rotateX(Math.PI);
       const dish = this.place(
         new Builder()
           .post("metal", 0.35, 3, [0, 1.5, 0])
-          .add("body", bowl, [0, 5.3, 0])
+          .bowl("body", 2.4, 1, [0, 5.3, 0])
           .post("metal", 0.06, 1.6, [0, 3.7, 0])
           .ball("glow", 0.16, [0, 4.6, 0]),
         { body: 0x9fb7be, metal: 0x3a4a52, accent: 0, glow: 0xff5a5a },
