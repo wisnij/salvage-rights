@@ -205,8 +205,18 @@ Normal than one who varies.
 `npm run targets` checks all of this.  Run it after each change to the balance.
 Other combinations of player and difficulty are useful to compare, but have no targets.
 
-**Timing limits:** the simulated players do not need time to react, so they do not show
-when the game becomes too fast for a person.  These limits apply to every difficulty:
+**The simulated players** differ mainly in what they know.  Each run has a new person, who
+has or has not learned each lesson, such as that a loose component only comes off an enemy
+that is off balance.  A person without a lesson does what a new player would believe to be
+right.  How fast and how reliably they react is separate from that.  They only use what is
+on the screen, or what a person could remember.  `scripts/people.ts` has all the numbers.
+
+These numbers are estimates, and have not been compared with real players yet.  Until then,
+a missed target can mean that the players are wrong, and not the balance.  Do not change
+the players only to meet a target.
+
+**Timing limits:** the reaction times of the simulated players are estimates too, so they
+do not prove that a person can keep up.  These limits apply to every difficulty:
 
 - A shot is announced at least 1 second before it hits.
 - The window for a perfect evade is at least 0.4 seconds.
