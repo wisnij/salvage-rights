@@ -675,8 +675,8 @@ class Game {
   private showPaused(): void {
     this.showOverlay(
       dialog("Paused", boardList(this.currentRun().boards), [
-        h("button", { class: "primary", onclick: () => this.resumeFight() }, "Resume"),
         this.soundButton(),
+        this.aboutButton(() => this.showPaused()),
         h(
           "button",
           {
@@ -690,7 +690,7 @@ class Game {
           },
           "Leave the fight",
         ),
-        this.aboutButton(() => this.showPaused()),
+        h("button", { class: "primary", onclick: () => this.resumeFight() }, "Resume"),
       ]),
     );
   }
