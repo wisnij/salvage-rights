@@ -1,6 +1,7 @@
 // Runs the game: moves between screens, and drives fights in real time.
 
 import { Sound } from "./audio.ts";
+import { downloadFights, type FightRecord, recordFight, saveFight } from "./fightLog.ts";
 import { areaAt, stopsPerArea } from "./rules/areas.ts";
 import { findBoard, type BoardId } from "./rules/boards.ts";
 import { findEnemy } from "./rules/enemies.ts";
@@ -58,6 +59,8 @@ import { Workshop } from "./ui/workshop.ts";
 
 const saveKey = "salvage-rights-run";
 const tipsKey = "salvage-rights-tips";
+/** A setting for the build, which is off by default.  The README explains it. */
+const hasFightLog = import.meta.env.VITE_FIGHT_LOG === "on";
 const stepSeconds = 1 / 60;
 const maxFrameSeconds = 0.1;
 
@@ -72,6 +75,8 @@ function find<T extends HTMLElement>(id: string, type: new () => T): T {
 interface Battle {
   option: FightOption;
   fight: Fight;
+  /** What the player does, if the fight log is on. */
+  record: FightRecord | null;
   pilot: EnemyPilot;
   hud: FightHud;
   /** Charged weapons, in the order they became ready. */
@@ -274,6 +279,7 @@ class Game {
         onNew: () => this.showDifficulties(),
         onSound: () => this.sound.toggle(),
         onAbout: () => this.showOverlay(aboutDialog(() => this.closeOverlay())),
+        onFightLog: hasFightLog ? downloadFights : null,
       }),
     );
   }
@@ -495,6 +501,7 @@ class Game {
       Math.random,
       areaAt(run.area).conditions,
     );
+    const record = hasFightLog ? recordFight(fight, run, option) : null;
     this.stage.setEnemy(design, fight.enemy.parts);
     this.stage.setShot("fight");
     const hud = new FightHud(
@@ -513,6 +520,7 @@ class Game {
     this.battle = {
       option,
       fight,
+      record,
       pilot: new EnemyPilot(enemyHabits(run, design), Math.random),
       hud,
       ready: [],
@@ -528,6 +536,12 @@ class Game {
     this.unusedSeconds = 0;
     this.tempo.reset();
     this.show(hud.root);
+  }
+
+  private logFight(battle: Battle | null): void {
+    if (hasFightLog && battle !== null && battle.record !== null) {
+      saveFight(battle.record);
+    }
   }
 
   private isFighting(battle: Battle | null): battle is Battle {
@@ -666,6 +680,7 @@ class Game {
             onclick: () => {
               // The damage from this fight is not saved, so the run can continue.
               this.closeOverlay();
+              this.logFight(this.battle);
               this.showTitle();
             },
           },
@@ -957,6 +972,7 @@ class Game {
     const index = run.area * stopsPerArea + run.stop;
     const { area } = run;
     const enemy = findEnemy(battle.option.enemy);
+    this.logFight(battle);
     finishFight(run, battle.option, battle.fight, Math.random);
     this.battle = null;
     // The player may still be tapping, so the next screen ignores taps at first.

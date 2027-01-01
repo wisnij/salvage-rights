@@ -213,7 +213,8 @@ on the screen, or what a person could remember.  `scripts/people.ts` has all the
 
 These numbers are estimates, and have not been compared with real players yet.  Until then,
 a missed target can mean that the players are wrong, and not the balance.  Do not change
-the players only to meet a target.
+the players only to meet a target.  The fight log records real players, and
+`npm run compare` shows the differences.  The README explains both.
 
 **Timing limits:** the reaction times of the simulated players are estimates too, so they
 do not prove that a person can keep up.  These limits apply to every difficulty:

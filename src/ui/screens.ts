@@ -38,6 +38,8 @@ export function titleScreen(options: {
   onNew: () => void;
   onSound: () => boolean;
   onAbout: () => void;
+  /** Null if the fight log is off. */
+  onFightLog: (() => void) | null;
 }): HTMLElement {
   const sound = h(
     "button",
@@ -62,7 +64,13 @@ export function titleScreen(options: {
           h("button", { class: "wing vent urgent", onclick: options.onContinue }, "Continue"),
         )
       : h("button", { class: "primary", onclick: options.onNew }, "Start walking"),
-    h("div", { class: "title-links" }, sound, h("button", { class: "quiet", onclick: options.onAbout }, "About")),
+    h(
+      "div",
+      { class: "title-links" },
+      sound,
+      h("button", { class: "quiet", onclick: options.onAbout }, "About"),
+      options.onFightLog !== null && h("button", { class: "quiet", onclick: options.onFightLog }, "Save fight log"),
+    ),
   );
 }
 
