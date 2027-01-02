@@ -58,6 +58,10 @@ The player always has a punch, which cannot be destroyed.  Enemies have one too.
 weak while they have a weapon, and strong when they have none left, so that a disarmed
 enemy is still dangerous.
 
+A robot without working legs cannot walk up to the other one.  It shoots its fist or its saw
+out on a cable instead, or a clamp if it has no fist.  Only the picture is different: the
+damage and the timing stay the same.
+
 ### Timing
 
 - **Enemies aim before they fire.**  The player sees which weapon is aiming, what

@@ -13,7 +13,8 @@ import {
   type Target,
   type Weapon,
 } from "../rules/fight.ts";
-import { isWorking, modelOf, type Part, type WeaponModel } from "../rules/parts.ts";
+import { isWorking, modelOf, type Part } from "../rules/parts.ts";
+import { reelSeconds } from "./cableArm.ts";
 import { damageColors, Effects } from "./effects.ts";
 import { Environment } from "./environment.ts";
 import { Finisher } from "./finisher.ts";
@@ -234,7 +235,7 @@ export class Stage {
         const { weapon, target, flightSeconds, shots } = event;
         for (let i = 0; i < shots; i++) {
           this.effects.after(i * 0.13, () =>
-            this.launch(robot, other, weapon.model, target, flightSeconds, () =>
+            this.launch(robot, other, weapon, target, flightSeconds, () =>
               robot.muzzlePosition(weapon),
             ),
           );
@@ -395,7 +396,7 @@ export class Stage {
     const at = enemy.targetPosition("frame");
     switch (board) {
       case "counterpunch":
-        player.startLunge(0.22);
+        player.strike(null, 0.22, () => enemy.standingPosition("frame"));
         break;
       case "returnFire":
         this.effects.beam(player.targetPosition("frame"), at, 0xffffff, 0.06, 0.18);
@@ -479,7 +480,7 @@ export class Stage {
 
   /** An overloaded generator flies back and explodes. */
   private showThrow(enemy: RobotModel, part: Part): void {
-    this.player.startLunge(0.2);
+    this.player.strike(null, 0.2, () => enemy.standingPosition("frame"));
     const object = enemy.release(part);
     const explode = (): void => {
       const at = enemy.targetPosition("frame");
@@ -508,7 +509,7 @@ export class Stage {
   /** A robot pulls a component off the other one. */
   private showTear(from: RobotModel, to: RobotModel, part: Part, fight: Fight): void {
     const pull = 0.22;
-    to.startLunge(pull);
+    to.strike(null, pull, () => from.standingPosition(part));
     to.receive(part);
     this.effects.after(pull, () => {
       const position = from.targetPosition(part);
@@ -523,6 +524,11 @@ export class Stage {
       };
       if (object === null) {
         arrive();
+      } else if (to.carry(object)) {
+        this.effects.after(reelSeconds, () => {
+          disposeTree(object);
+          arrive();
+        });
       } else {
         this.effects.flyObject(object, () => to.targetPosition("frame"), 0.35, () => {
           disposeTree(object);
@@ -536,7 +542,7 @@ export class Stage {
   private launch(
     from: RobotModel,
     to: RobotModel,
-    weapon: WeaponModel,
+    { model: weapon, part }: Weapon,
     target: Target,
     seconds: number,
     muzzle: () => THREE.Vector3,
@@ -548,7 +554,11 @@ export class Stage {
     switch (weapon.id) {
       case "punch":
       case "breaker":
-        from.startLunge(seconds);
+        if (from.isGrounded) {
+          effects.puff(start, { color: 0xb0a698, size: 0.4 });
+          effects.sparks(start, 0xffd58a, 6, 3);
+        }
+        from.strike(part, seconds, () => to.standingPosition(target));
         return;
       case "rattler":
         effects.projectile("tracer", start, aim, seconds);

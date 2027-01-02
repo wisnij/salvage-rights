@@ -5,7 +5,11 @@ import { Builder, type Slot } from "./build.ts";
 
 export interface PartShape {
   builder: Builder;
-  /** Where shots leave a weapon. */
+  /** The end of a weapon for close attacks.  It can leave the arm on a cable. */
+  head?: Builder;
+  /** Where the cable starts. */
+  joint?: THREE.Vector3;
+  /** Where shots leave a weapon, or the front of its head. */
   muzzle?: THREE.Vector3;
   /** The height of the hips above the ground, for legs. */
   hipHeight?: number;
@@ -27,13 +31,30 @@ function arm(b: Builder): Builder {
 /** Weapons are built with the shoulder at the origin. */
 const weaponShapes: Record<string, () => PartShape> = {
   punch() {
-    const b = arm(new Builder())
-      .box("metal", [0.17, 0.17, 0.5], [0, -0.5, 0.28])
-      .box("body", [0.34, 0.34, 0.32], [0, -0.5, 0.62]);
+    const head = new Builder().box("body", [0.34, 0.34, 0.32], [0, -0.5, 0.62]);
     for (const x of [-0.11, 0, 0.11]) {
-      b.box("accent", [0.08, 0.12, 0.08], [x, -0.44, 0.8]);
+      head.box("accent", [0.08, 0.12, 0.08], [x, -0.44, 0.8]);
     }
-    return { builder: b, muzzle: new THREE.Vector3(0, -0.5, 0.85) };
+    return {
+      builder: arm(new Builder()).box("metal", [0.17, 0.17, 0.5], [0, -0.5, 0.28]),
+      head,
+      joint: new THREE.Vector3(0, -0.5, 0.46),
+      muzzle: new THREE.Vector3(0, -0.5, 0.85),
+    };
+  },
+  clamp() {
+    const head = new Builder().tube("metal", 0.13, 0.2, [0, 0, 0.1]);
+    for (const side of [-1, 1]) {
+      head
+        .box("body", [0.2, 0.08, 0.3], [0, side * 0.17, 0.28], [side * -0.5, 0, 0])
+        .box("accent", [0.2, 0.07, 0.24], [0, side * 0.17, 0.5], [side * 0.5, 0, 0]);
+    }
+    return {
+      builder: new Builder().tube("metal", 0.2, 0.3, [0, 0, -0.12]),
+      head,
+      joint: new THREE.Vector3(),
+      muzzle: new THREE.Vector3(0, 0, 0.55),
+    };
   },
   rattler() {
     const b = arm(new Builder())
@@ -67,20 +88,26 @@ const weaponShapes: Record<string, () => PartShape> = {
   },
   breaker() {
     const b = arm(new Builder())
-      .box("body", [0.28, 0.3, 0.6], [0, -0.5, 0.25])
+      .box("body", [0.28, 0.3, 0.6], [0, -0.5, 0.25]);
+    const head = new Builder()
       .box("metal", [0.12, 0.14, 0.6], [0, -0.5, 0.7])
       .post("metal", 0.42, 0.06, [0, -0.5, 1.15], 0.42, [0, 0, half])
       .post("accent", 0.14, 0.14, [0, -0.5, 1.15], 0.14, [0, 0, half]);
     for (let i = 0; i < 12; i++) {
       const angle = (i * Math.PI) / 6;
-      b.box(
+      head.box(
         "metal",
         [0.05, 0.14, 0.1],
         [0, -0.5 + Math.sin(angle) * 0.46, 1.15 + Math.cos(angle) * 0.46],
         [-angle, 0, 0],
       );
     }
-    return { builder: b, muzzle: new THREE.Vector3(0, -0.5, 1.6) };
+    return {
+      builder: b,
+      head,
+      joint: new THREE.Vector3(0, -0.5, 0.45),
+      muzzle: new THREE.Vector3(0, -0.5, 1.6),
+    };
   },
   lancet() {
     const b = arm(new Builder())

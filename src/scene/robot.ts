@@ -4,8 +4,9 @@ import * as THREE from "three";
 import type { Fighter, Weapon } from "../rules/fight.ts";
 import { isWorking, modelOf, type Origin, type Part, type PartKind } from "../rules/parts.ts";
 import { createMaterials, disposeTree, palettes, type Materials } from "./build.ts";
+import { CableArm } from "./cableArm.ts";
 import type { Effects } from "./effects.ts";
-import { partShape, torsoShape } from "./partModels.ts";
+import { partShape, torsoShape, type PartShape } from "./partModels.ts";
 
 interface PartVisual {
   part: Part;
@@ -20,6 +21,16 @@ interface PartVisual {
   flash: number;
   /** True once the broken part has been shown to break. */
   broken: boolean;
+  /** Only for weapons for close attacks. */
+  arm: CableArm | null;
+  center: THREE.Vector3;
+}
+
+/** A fist, or the clamp of a robot without one. */
+interface Hand {
+  group: THREE.Group;
+  materials: Materials;
+  arm: CableArm;
 }
 
 const slots = ["body", "metal", "accent", "glow"] as const;
@@ -38,6 +49,8 @@ const weaponMounts: [number, number, number][] = [
 ];
 /** Where a weapon is shown that was torn off and is only held. */
 const heldSlot = 3;
+/** Where the clamp comes out. */
+const clampMount: [number, number, number] = [0, 0.26, 0.4];
 
 const mounts: Record<Exclude<PartKind, "weapon" | "legs">, [number, number, number]> = {
   generator: [0, -0.12, 0.46],
@@ -88,7 +101,9 @@ export class RobotModel {
   private readonly torsoColors: PartVisual["colors"];
   private torsoFlash = 0;
   private visuals: PartVisual[] = [];
-  private fists: { group: THREE.Group; materials: Materials }[] = [];
+  private fists: Hand[] = [];
+  /** Only for a robot without a fist.  It is hidden until it is needed. */
+  private clamp: Hand | null = null;
   private partKey = "";
   private hipHeight = 1.3;
   private time = Math.random() * 10;
@@ -161,6 +176,10 @@ export class RobotModel {
     this.partKey = key;
     this.visuals.forEach((v) => disposeTree(v.group));
     this.fists.forEach((f) => disposeTree(f.group));
+    if (this.clamp !== null) {
+      disposeTree(this.clamp.group);
+      this.clamp = null;
+    }
     this.visuals = [];
     this.fists = [];
 
@@ -172,6 +191,8 @@ export class RobotModel {
       const materials = createMaterials(this.palette(part.origin));
       const shape = partShape(part.model);
       const group = shape.builder.build(materials);
+      const arm = this.createArm(group, shape, materials);
+      const center = new THREE.Box3().setFromObject(group).getCenter(new THREE.Vector3());
       const rest = new THREE.Vector3();
       if (kind === "legs") {
         this.hipHeight = shape.hipHeight ?? 1.3;
@@ -206,17 +227,39 @@ export class RobotModel {
         recoil: 0,
         flash: 0,
         broken: !isWorking(part),
+        arm,
+        center,
       });
     }
     // Fists fill any arm without a weapon.
     for (const hand of [0, 1].filter((slot) => !armed.has(slot))) {
-      const materials = createMaterials(this.palette(this.style));
-      const group = partShape("punch").builder.build(materials);
-      group.position.set(...weaponMounts[hand]!);
-      this.upper.add(group);
-      this.fists.push({ group, materials });
+      this.fists.push(this.createHand("punch", weaponMounts[hand]!));
+    }
+    if (this.fists.length === 0) {
+      this.clamp = this.createHand("clamp", clampMount);
     }
     this.upper.position.y = this.hipHeight + 0.62;
+  }
+
+  private createHand(model: "punch" | "clamp", mount: [number, number, number]): Hand {
+    const materials = createMaterials(this.palette(this.style));
+    const shape = partShape(model);
+    const group = shape.builder.build(materials);
+    const arm = this.createArm(group, shape, materials, model === "clamp")!;
+    group.position.set(...mount);
+    this.upper.add(group);
+    return { group, materials, arm };
+  }
+
+  private createArm(
+    group: THREE.Group,
+    { head, muzzle, joint }: PartShape,
+    materials: Materials,
+    folds = false,
+  ): CableArm | null {
+    return head === undefined || muzzle === undefined || joint === undefined
+      ? null
+      : new CableArm(group, head.build(materials), muzzle, joint, folds);
   }
 
   private palette(origin: Origin): (typeof palettes)[Origin] {
@@ -241,6 +284,7 @@ export class RobotModel {
       return null;
     }
     visual.flash = 0;
+    visual.arm?.stow();
     return visual.group;
   }
 
@@ -254,8 +298,52 @@ export class RobotModel {
     if (visual === undefined || visual.group.parent === null) {
       return this.upper.localToWorld(new THREE.Vector3(0, 0.1, 0.4));
     }
+    if (visual.arm !== null) {
+      return visual.group.localToWorld(visual.center.clone()); // Its head may be far away.
+    }
     const box = new THREE.Box3().setFromObject(visual.group);
     return box.getCenter(new THREE.Vector3());
+  }
+
+  /** Like `targetPosition`, but where the target would be if the robot did not evade. */
+  standingPosition(target: "frame" | Part): THREE.Vector3 {
+    const position = this.root.worldToLocal(this.targetPosition(target));
+    position.x -= this.evadeOffset;
+    return this.root.localToWorld(position);
+  }
+
+  /** True if it has no working legs. */
+  get isGrounded(): boolean {
+    const legs = this.visuals.find((v) => v.kind === "legs");
+    return legs === undefined || !isWorking(legs.part);
+  }
+
+  /** What it attacks with at close range: its weapon, or its fist if that is null. */
+  private armOf(part: Part | null): CableArm | null {
+    return part === null ? (this.hands[0]?.arm ?? null) : (this.visualOf(part)?.arm ?? null);
+  }
+
+  /**
+   * A close attack, which arrives after this time.  The robot runs to the other one.
+   * Without legs it stays where it is, and shoots its weapon out on a cable.
+   */
+  strike(part: Part | null, seconds: number, to: () => THREE.Vector3): void {
+    const arm = this.isGrounded ? this.armOf(part) : null;
+    if (arm === null) {
+      this.startLunge(seconds);
+    } else {
+      arm.shoot(seconds, to);
+    }
+  }
+
+  /** Brings an object back on the cable.  Returns false if its fist is not out there. */
+  carry(object: THREE.Object3D): boolean {
+    const arm = this.armOf(null);
+    if (arm?.isOut !== true) {
+      return false;
+    }
+    arm.carry(object);
+    return true;
   }
 
   /** One of the points where smoke comes out of a part. */
@@ -281,7 +369,7 @@ export class RobotModel {
   }
 
   /** Rushes at the opponent and back, for close attacks. */
-  startLunge(seconds: number): void {
+  private startLunge(seconds: number): void {
     this.lunge = 0.0001;
     this.lungeSeconds = seconds;
   }
@@ -317,6 +405,7 @@ export class RobotModel {
     this.effects.explosion(position, 0.8);
     this.effects.chunks(position, 5);
     visual.broken = true;
+    visual.arm?.stow();
     if (visual.kind !== "legs" && visual.kind !== "generator") {
       this.darken(visual.materials, visual.colors, 0.75);
       visual.materials.glow.emissiveIntensity = 0;
@@ -341,11 +430,13 @@ export class RobotModel {
       this.effects.explosion(center, 2.4, 0xffc070);
       this.effects.chunks(center, 16, 0.24);
       for (const visual of this.visuals) {
+        visual.arm?.stow();
         if (visual.group.parent !== null && visual.kind !== "legs") {
           this.effects.throwObject(visual.group, 5, true);
         }
       }
-      for (const { group } of this.fists) {
+      for (const { group, arm } of this.fists) {
+        arm.stow();
         this.effects.throwObject(group, 5, false);
       }
     });
@@ -449,7 +540,7 @@ export class RobotModel {
     const lift = hovers ? 0.12 + Math.sin(this.time * 2.2) * 0.07 : 0;
     const limp = legs === undefined || !isWorking(legs.part) ? 0.12 : 0;
     // Without legs, the body lies on the ground.
-    const drop = legs === undefined ? this.hipHeight - 0.35 : this.down ? 0.5 : limp > 0 ? 0.3 : 0;
+    const drop = legs === undefined ? this.hipHeight - 0.05 : this.down ? 0.5 : limp > 0 ? 0.3 : 0;
     this.sunk += (drop - this.sunk) * Math.min(1, seconds * 9);
     const offBalance = (fighter?.offBalanceLeft ?? 0) > 0;
     this.stagger += ((offBalance ? 1 : 0) - this.stagger) * Math.min(1, seconds * (offBalance ? 12 : 5));
@@ -461,6 +552,8 @@ export class RobotModel {
       this.hipHeight + 0.62 + Math.sin(this.time * 1.7) * 0.025 - this.slump * 0.14 - this.sunk;
     this.upper.rotation.x = this.slump * 0.34 - this.stagger * 0.35 - this.knock * 0.12;
     this.upper.rotation.z = limp + this.stagger * Math.sin(this.time * 6) * 0.09;
+    this.upper.rotation.y = 0;
+    this.swingArms(seconds, fighter);
 
     const evading = (fighter?.evadeLeft ?? 0) > 0;
     const goal = evading ? this.evadeSide * 1.35 : 0;
@@ -480,12 +573,44 @@ export class RobotModel {
       }
     }
 
+    for (const { arm } of [...this.visuals, ...this.hands]) {
+      arm?.place();
+    }
+
     // Shield
     this.shieldHit = Math.max(0, this.shieldHit - seconds * 4);
     const shield = fighter?.shield ?? 0;
     this.shield.visible = shield > 0;
     this.shield.material.uniforms.strength!.value = Math.min(1, 0.45 + shield / 40);
     this.shield.material.uniforms.hit!.value = this.shieldHit;
+  }
+
+  /** Its fists, and its clamp. */
+  private get hands(): Hand[] {
+    return this.clamp === null ? this.fists : [this.clamp];
+  }
+
+  private swingArms(seconds: number, fighter: Fighter | null): void {
+    const { isGrounded } = this;
+    const swing = (arm: CableArm, part: Part | null, side: number): void => {
+      const aim = fighter?.weapons.find((w) => w.part === part)?.aim ?? null;
+      const windup = aim === null || !isGrounded ? 0 : 1 - aim.secondsLeft / aim.totalSeconds;
+      arm.step(seconds, windup);
+      // It draws its arm back, and then throws its weight behind it.
+      const back = arm.windup - arm.reach;
+      this.upper.rotation.y += side * back * 0.4;
+      this.upper.rotation.x -= back * 0.14;
+    };
+    for (const { arm, part, rest } of this.visuals) {
+      if (arm !== null) {
+        swing(arm, part, Math.sign(rest.x));
+      }
+    }
+    // With two fists, only the first one attacks.
+    const [hand] = this.hands;
+    if (hand !== undefined) {
+      swing(hand.arm, null, Math.sign(hand.group.position.x));
+    }
   }
 
   private emitSmoke(
